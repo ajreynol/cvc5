@@ -746,6 +746,13 @@ Lit Solver::pickBranchLit()
         Trace("theoryDecision") << "getNextDecisionRequest(): now deciding on "
                                 << nextLit << std::endl;
         decisions++;
+        if (isOutputOn(OutputTag::THEORY_EVENTS))
+        {
+          output(OutputTag::THEORY_EVENTS)
+              << "(decide " << d_context->getLevel() << " theory "
+              << d_proxy->getNode(MinisatSatSolver::toSatLiteral(nextLit))
+              << ")" << std::endl;
+        }
 
         // org-mode tracing -- theory decision
         if (TraceIsOn("dtview"))
@@ -805,6 +812,13 @@ Lit Solver::pickBranchLit()
       decisions++;
       Lit decisionLit = mkLit(
           next, rnd_pol ? drand(random_seed) < 0.5 : (polarity[next] & 0x1));
+      if (isOutputOn(OutputTag::THEORY_EVENTS))
+      {
+        output(OutputTag::THEORY_EVENTS)
+            << "(decide " << d_context->getLevel() << " sat "
+            << d_proxy->getNode(MinisatSatSolver::toSatLiteral(decisionLit))
+            << ")" << std::endl;
+      }
 
       // org-mode tracing -- decision engine decision
       if (TraceIsOn("dtview"))
