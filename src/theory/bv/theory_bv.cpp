@@ -247,13 +247,20 @@ TrustNode TheoryBV::ppStaticRewrite(TNode atom)
       }
     }
     // Useful for BV/2017-Preiner-scholl-smt08, but not for QF_BV
-    // Note that zero_extend is always eliminated by the rewriter, hence we
-    // only consider sign_extend here.
-    if (options().bv.rwExtendEq
-        && RewriteRule<SignExtendEqConst>::applies(atom))
+    if (options().bv.rwExtendEq)
     {
-      Node res = RewriteRule<SignExtendEqConst>::run<false>(atom);
-      if (res != atom)
+      Node res;
+      if (RewriteRule<SignExtendEqConst>::applies(atom))
+      {
+        res = RewriteRule<SignExtendEqConst>::run<false>(atom);
+      }
+      // Note that zero_extend is always eliminated by the rewriter to a
+      // concatenation with a leading zero constant, which is handled here.
+      else if (RewriteRule<ConcatEqConst>::applies(atom))
+      {
+        res = RewriteRule<ConcatEqConst>::run<false>(atom);
+      }
+      if (!res.isNull() && res != atom)
       {
         return TrustNode::mkTrustRewrite(atom, res);
       }

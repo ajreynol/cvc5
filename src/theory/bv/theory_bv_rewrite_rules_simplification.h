@@ -1433,6 +1433,62 @@ inline Node RewriteRule<SignExtendEqConst>::apply(TNode node)
 /* -------------------------------------------------------------------------- */
 
 /**
+ * ConcatEqConst
+ *
+ * Rewrite concat(k^m, y_1, ..., y_j) = c^n+m, where k is a constant and
+ * concat(y_1, ..., y_j) has width n, to
+ *
+ *   concat(y_1, ..., y_j) = c[n-1:0]   if c[n+m-1:n] == k
+ *   false                              otherwise.
+ *
+ * This subsumes zero_extend(x^n, m) = c^n+m, since the rewriter eliminates
+ * zero_extend(x^n, m) to concat(0^m, x).
+ */
+template <>
+inline bool RewriteRule<ConcatEqConst>::applies(TNode node)
+{
+  if (node.getKind() != Kind::EQUAL)
+  {
+    return false;
+  }
+  for (size_t i = 0; i < 2; i++)
+  {
+    if (node[i].getKind() == Kind::BITVECTOR_CONCAT && node[i][0].isConst()
+        && node[1 - i].isConst())
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
+template <>
+inline Node RewriteRule<ConcatEqConst>::apply(TNode node)
+{
+  NodeManager* nm = node.getNodeManager();
+  size_t i = (node[0].getKind() == Kind::BITVECTOR_CONCAT
+              && node[0][0].isConst() && node[1].isConst())
+                 ? 0
+                 : 1;
+  TNode t = node[i];
+  TNode c = node[1 - i];
+  const BitVector& k = t[0].getConst<BitVector>();
+  unsigned cSize = utils::getSize(c);
+  unsigned restSize = cSize - k.getSize();
+  BitVector c_hi = c.getConst<BitVector>().extract(cSize - 1, restSize);
+  if (c_hi != k)
+  {
+    return utils::mkFalse(nm);
+  }
+  BitVector c_lo = c.getConst<BitVector>().extract(restSize - 1, 0);
+  std::vector<Node> rest(t.begin() + 1, t.end());
+  Node r = utils::mkConcat(rest);
+  return NodeManager::mkNode(Kind::EQUAL, r, utils::mkConst(nm, c_lo));
+}
+
+/* -------------------------------------------------------------------------- */
+
+/**
  * ZeroExtendUltConst
  *
  * Rewrite zero_extend(x^n,m) < c^n+m to
