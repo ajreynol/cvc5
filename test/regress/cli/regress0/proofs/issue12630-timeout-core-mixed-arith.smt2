@@ -9,5 +9,5 @@
 (declare-fun x () Int)
 (assert (= 0 0))
 (assert (>= x 564838384999))
-(assert (= (/ x x x) 564838384999))
+(assert (= (/ (to_real x) (to_real x) (to_real x)) 564838384999.0))
 (get-timeout-core)

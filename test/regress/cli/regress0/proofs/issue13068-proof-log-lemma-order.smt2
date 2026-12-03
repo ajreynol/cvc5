@@ -6,5 +6,5 @@
 ; EXPECT: unsat
 (set-logic QF_LIRA)
 (declare-fun r () Real)
-(assert (> (to_int r) r))
+(assert (> (to_real (to_int r)) r))
 (check-sat)

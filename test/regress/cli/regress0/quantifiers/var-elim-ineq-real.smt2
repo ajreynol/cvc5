@@ -3,6 +3,6 @@
 (declare-fun a () Real)
 (declare-fun b () Real)
 (declare-fun P (Real) Bool)
-(assert (forall ((y Real) (x Real) (z Real)) (or (> (* 3 x) (+ y z)) (not (<= x b)) (= (* 2 x) a) (P y) (P z))))
+(assert (forall ((y Real) (x Real) (z Real)) (or (> (* 3.0 x) (+ y z)) (not (<= x b)) (= (* 2.0 x) a) (P y) (P z))))
 (assert (not (P 0.0)))
 (check-sat)

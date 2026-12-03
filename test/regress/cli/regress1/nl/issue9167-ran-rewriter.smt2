@@ -5,5 +5,5 @@
 (declare-fun a () Real)
 (declare-fun b () Real)
 (declare-fun c () Real)
-(assert (= 74 (- b (* (ite (= (* c c (- (ite (= 75 (* b b)) 0 (- 1)))) (- 5 (* b b))) (* c 0) (* a a)) (- (to_int (* a a)))))))
+(assert (= 74.0 (- b (* (ite (= (* c c (- (ite (= 75.0 (* b b)) 0.0 (- 1.0)))) (- 5.0 (* b b))) (* c 0.0) (* a a)) (- (to_real (to_int (* a a))))))))
 (check-sat)
