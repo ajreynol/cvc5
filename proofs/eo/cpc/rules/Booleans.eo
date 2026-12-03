@@ -210,6 +210,67 @@
   :conclusion ($from_clause ($chain_m_resolve C pols lits))
 )
 
+; program: $chain_m_pending_rec
+; args:
+; - D Bool: >
+;   The literals that may remain in the result, as an or-list. Literals of the
+;   current clause that occur in D are dropped eagerly, since keeping them or
+;   not has no effect on whether the result is included in D.
+; - P Bool: >
+;   The pending literals: those of the clauses processed so far that are not in
+;   D and have not been removed by a positive pivot yet.
+; - C Bool: A conjunction of the clauses that remain to be processed.
+; - pols @List: The list of polarities of the remaining resolution steps.
+; - lits @List: The list of pivots of the remaining resolution steps.
+; return: >
+;   The pending literals after processing all resolution steps, left to right.
+;   At each step, all occurrences of the positive pivot are removed from P and
+;   the literals of the current clause that are not in D and not the negative
+;   pivot are added to P. P is in practice small, hence each step costs
+;   O(|C1| + |D| + |P|), independently of the number of steps.
+(program $chain_m_pending_rec
+  ((D Bool) (P Bool) (C1 Bool) (Cs Bool :list) (pol Bool) (pols @List :list)
+    (L Bool) (lits @List :list))
+  :signature (Bool Bool Bool @List @List) Bool
+  (
+  (($chain_m_pending_rec D P true @list.nil @list.nil)  P)
+  (($chain_m_pending_rec D P (and C1 Cs) (@list pol pols) (@list L lits))
+    (eo::define ((lp (eo::ite pol L (not L))))
+    (eo::define ((ln (eo::ite pol (not L) L)))
+      ($chain_m_pending_rec D
+        (eo::list_concat or
+          (eo::ite (eo::eq ln C1)
+            false
+            (eo::list_diff or (eo::list_erase_all or C1 ln) D))
+          (eo::list_erase_all or P lp))
+        Cs pols lits))))
+  )
+)
+
+; program: $chain_m_pending
+; args:
+; - D Bool: The literals that may remain in the result, as an or-list.
+; - C Bool: A conjunction of clauses.
+; - pols @List: The list of polarities of the resolution steps.
+; - lits @List: The list of pivots of the resolution steps.
+; return: >
+;   The literals of the result of chain resolution of the clauses in C that do
+;   not occur in D. The first clause is treated as a unit clause if it is the
+;   first positive pivot.
+(program $chain_m_pending
+  ((D Bool) (C1 Bool) (C2 Bool :list) (pol Bool) (pols @List :list) (L Bool)
+    (lits @List :list))
+  :signature (Bool Bool @List @List) Bool
+  (
+  (($chain_m_pending D (and C1 C2) (@list pol pols) (@list L lits))
+    ($chain_m_pending_rec D
+      (eo::ite (eo::eq (eo::ite pol L (not L)) C1)
+        false
+        (eo::list_diff or C1 D))
+      C2 (@list pol pols) (@list L lits)))
+  )
+)
+
 ; rule: chain_m_resolution
 ; implements: ProofRule::CHAIN_M_RESOLUTION.
 ; premises:
@@ -226,20 +287,17 @@
 ;   The list of pivots of the remaining resolution steps.
 ;   This is a list of Boolean terms of the same length as pols.
 ; requires: >
-; That the first argument is equivalent to, or includes all literals from the
-; return of the chain resolution.
+;   That every literal of the result of the chain resolution is either Cr
+;   itself or a literal of Cr, when Cr is viewed as an or-list. This is
+;   checked by computing only the literals of the result that are not of this
+;   form, which must be none.
 ; conclusion: >
 ;   The conclusion given by the first argument.
 (declare-rule chain_m_resolution ((C Bool) (pols @List) (lits @List) (Cr Bool))
   :premise-list C and
   :args (Cr pols lits)
   :requires
-    (((eo::define
-          ((Cc (eo::list_setof or ($chain_m_resolve C pols lits))))
-          (eo::ite (eo::eq ($from_clause Cc) Cr)
-            true
-            (eo::list_minclude or Cr Cc)))
-        true))
+    ((($chain_m_pending (eo::cons or Cr ($to_clause Cr)) C pols lits) false))
   :conclusion Cr
 )
 
