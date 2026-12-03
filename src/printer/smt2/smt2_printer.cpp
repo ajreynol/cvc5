@@ -150,7 +150,12 @@ void Smt2Printer::toStream(std::ostream& out,
     toStream(out, n, nullptr, toDepth);
     return;
   }
-  LetBinding lbind("_let_", dag + 1);
+  // If we print skolem definitions, we must traverse skolems, since terms
+  // within their definitions may be letified.
+  LetBinding lbind("_let_",
+                   dag + 1,
+                   false,
+                   options::ioutils::getPrintSkolemDefinitions(out));
 
   std::string cparen;
   std::vector<Node> letList;
@@ -1218,6 +1223,7 @@ std::string Smt2Printer::smtKindString(Kind k)
     case Kind::TO_REAL: return "to_real";
     case Kind::POW: return "^";
     case Kind::DIVISIBLE: return "divisible";
+    case Kind::STAR_CONTAINS: return "int.star-contains";
 
     // arrays theory
     case Kind::SELECT: return "select";
@@ -1333,6 +1339,7 @@ std::string Smt2Printer::smtKindString(Kind k)
     case Kind::RELATION_AGGREGATE: return "rel.aggr";
     case Kind::RELATION_PROJECT: return "rel.project";
     case Kind::SET_EMPTY_OF_TYPE: return "@set.empty_of_type";
+    case Kind::BAG_EMPTY_OF_TYPE: return "@bag.empty_of_type";
 
     // bag theory
     case Kind::BAG_TYPE: return "Bag";
@@ -2068,7 +2075,12 @@ void Smt2Printer::toStreamCmdSetInfo(std::ostream& out,
                                      const std::string& flag,
                                      const std::string& value) const
 {
-  out << "(set-info :" << flag << " " << value << ")";
+  out << "(set-info :" << flag;
+  if (!value.empty())
+  {
+    out << " " << value;
+  }
+  out << ")";
 }
 
 void Smt2Printer::toStreamCmdGetInfo(std::ostream& out,
@@ -2081,16 +2093,16 @@ void Smt2Printer::toStreamCmdSetOption(std::ostream& out,
                                        const std::string& flag,
                                        const std::string& value) const
 {
-  out << "(set-option :" << flag << ' ';
+  out << "(set-option :" << flag;
   // special cases: output channels require surrounding quotes in smt2 format
   if (flag == "diagnostic-output-channel" || flag == "regular-output-channel"
       || flag == "in")
   {
-    out << "\"" << value << "\"";
+    out << " \"" << value << "\"";
   }
-  else
+  else if (!value.empty())
   {
-    out << value;
+    out << ' ' << value;
   }
   out << ')';
 }

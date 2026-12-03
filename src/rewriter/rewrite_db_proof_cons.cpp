@@ -16,6 +16,7 @@
 #include "expr/algorithm/flatten.h"
 #include "expr/node_algorithm.h"
 #include "options/proof_options.h"
+#include "options/strings_options.h"
 #include "proof/proof_node_algorithm.h"
 #include "rewriter/rewrite_db_term_process.h"
 #include "smt/env.h"
@@ -40,7 +41,7 @@ RewriteDbProofCons::RewriteDbProofCons(Env& env, RewriteDb* db)
       d_iofnc(nodeManager()),
       d_currFold(false),
       d_db(db),
-      d_eval(nullptr),
+      d_eval(nullptr, options().strings.stringsAlphaCard),
       d_currRecLimit(0),
       d_currStepLimit(0),
       d_currFailResource(false),
@@ -244,7 +245,18 @@ Node RewriteDbProofCons::preprocessClosureEq(CDProof* cdp,
   }
   Node eq;
   Node eqConv = ai.eqNode(bi);
-  if (ai[0] == bi[0])
+  if ((ai != a || bi != b)
+      && rr->findRule(ai, bi, theory::TheoryRewriteCtx::PRE_DSL)
+             != ProofRewriteRule::NONE)
+  {
+    // If the conversion above (e.g. removing patterns) results in an equality
+    // that is solved by a simple theory rewrite, it remains to prove the
+    // converted equality. For example, this is the case for variable
+    // elimination on a quantified formula with patterns, where we should not
+    // e.g. remove unused variables, which may be used in the pattern only.
+    eq = eqConv;
+  }
+  else if (ai[0] == bi[0])
   {
     std::vector<Node> cargs;
     ProofRule cr = expr::getCongRule(ai, cargs);
@@ -1138,7 +1150,12 @@ bool RewriteDbProofCons::proveInternalBase(const Node& eqi,
     pi.d_id = idb;
     return true;
   }
-  if (eqi[0].isConst())
+  // A constant cannot be rewritten. An exception is arithmetic equalities
+  // that are valid, e.g. (= 0 (- (str.len x) (str.len x))), which may arise as
+  // the defining condition of a variable in a conditional rewrite rule, and
+  // which can be shown e.g. by arithmetic normalization.
+  if (eqi[0].isConst()
+      && (!eqi[0].getType().isRealOrInt() || rewriteConcrete(eqi) != d_true))
   {
     Trace("rpc-debug2") << "...fail (constant head)" << std::endl;
     ProvenInfo& pi = d_pcache[eqi];

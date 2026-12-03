@@ -4,8 +4,6 @@
 ; EXPECT: Subexpressions must have the same type
 ; EXIT: 1
 ; COMMAND-LINE: --produce-proofs
-; Logos rejects scoped assumptions containing free bound variables.
-; DISABLE-TESTER: cpc-logos
 ; DISABLE-TESTER: alethe
 (set-logic ALL)
 (assert (not (exists ((a Real)) (forall ((b Real)) 

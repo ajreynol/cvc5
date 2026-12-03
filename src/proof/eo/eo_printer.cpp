@@ -172,6 +172,7 @@ bool EoPrinter::isHandled(const Options& opts, const ProofNode* pfn)
     case ProofRule::STRING_DECOMPOSE:
     case ProofRule::STRING_EXT:
     case ProofRule::DT_SPLIT:
+    case ProofRule::DT_INST:
     case ProofRule::ITE_EQ:
     case ProofRule::INSTANTIATE:
     case ProofRule::SKOLEMIZE:
@@ -179,6 +180,7 @@ bool EoPrinter::isHandled(const Options& opts, const ProofNode* pfn)
     case ProofRule::QUANT_VAR_REORDERING:
     case ProofRule::ENCODE_EQ_INTRO:
     case ProofRule::HO_APP_ENCODE:
+    case ProofRule::UBV_TO_INT_RANGE:
     case ProofRule::BV_EAGER_ATOM:
     case ProofRule::ACI_NORM:
     case ProofRule::ABSORB:
@@ -187,6 +189,7 @@ bool EoPrinter::isHandled(const Options& opts, const ProofNode* pfn)
     case ProofRule::BV_POLY_NORM:
     case ProofRule::BV_POLY_NORM_EQ:
     case ProofRule::EXISTS_STRING_LENGTH:
+    case ProofRule::ANNOTATE:
     case ProofRule::DSL_REWRITE: return true;
     case ProofRule::BV_BITBLAST_STEP:
     {
@@ -195,7 +198,7 @@ bool EoPrinter::isHandled(const Options& opts, const ProofNode* pfn)
     break;
     case ProofRule::THEORY_REWRITE:
     {
-      ProofRewriteRule id;
+      ProofRewriteRule id = ProofRewriteRule::NONE;
       rewriter::getRewriteRule(pfn->getArguments()[0], id);
       return isHandledTheoryRewrite(opts, id, pfn->getArguments()[1]);
     }
@@ -246,8 +249,8 @@ bool EoPrinter::isHandled(const Options& opts, const ProofNode* pfn)
       Kind k = pargs[0].getKind();
       if (k == Kind::STRING_TO_CODE || k == Kind::STRING_FROM_CODE)
       {
-        // must use standard alphabet size
-        return opts.strings.stringsAlphaCard == String::num_codes();
+        // depends on the alphabet size
+        return isAlphaCardSupported(opts);
       }
       return k == Kind::STRING_CONTAINS || k == Kind::STRING_INDEXOF
              || k == Kind::STRING_INDEXOF_RE || k == Kind::STRING_IN_REGEXP
@@ -259,6 +262,12 @@ bool EoPrinter::isHandled(const Options& opts, const ProofNode* pfn)
     {
       if (canEvaluate(pargs[0]))
       {
+        // the evaluation of str.from_code depends on the alphabet size
+        if (!isAlphaCardSupported(opts)
+            && expr::hasSubtermKind(Kind::STRING_FROM_CODE, pargs[0]))
+        {
+          return false;
+        }
         Trace("eo-printer-debug") << "Can evaluate " << pargs[0] << std::endl;
         return true;
       }
@@ -285,8 +294,18 @@ bool EoPrinter::isHandled(const Options& opts, const ProofNode* pfn)
     case ProofRule::ARITH_TRANS_SINE_TANGENT_PI:
     case ProofRule::SETS_FILTER_UP:
     case ProofRule::SETS_FILTER_DOWN:
+    case ProofRule::BAGS_COUNT_NON_NEG:
+    case ProofRule::BAGS_COUNT_DEF:
+    case ProofRule::BAGS_MAKE_SPLIT:
+    case ProofRule::BAGS_EXT:
+    case ProofRule::BAGS_FILTER_UP:
+    case ProofRule::BAGS_FILTER_DOWN:
+    case ProofRule::BAGS_MAP_UP:
+    case ProofRule::BAGS_MAP_UP_INJECTIVE:
+    case ProofRule::BAGS_MAP_DOWN_INJECTIVE:
     {
       // only supported in unrestricted builds
+      // (bags is an expert theory, see proofs/eo/cpc/expert/rules/Bags.eo)
       if (opts.base.safeMode == options::SafeMode::UNRESTRICTED)
       {
         return true;
@@ -309,14 +328,12 @@ bool EoPrinter::isHandledTheoryRewrite(const Options& opts,
     case ProofRewriteRule::DISTINCT_CARD_CONFLICT:
     case ProofRewriteRule::DISTINCT_TRUE:
     case ProofRewriteRule::DISTINCT_FALSE:
-    case ProofRewriteRule::BETA_REDUCE:
     case ProofRewriteRule::UBV_TO_INT_ELIM:
     case ProofRewriteRule::INT_TO_BV_ELIM:
     case ProofRewriteRule::ARITH_STRING_PRED_ENTAIL:
     case ProofRewriteRule::ARITH_STRING_PRED_SAFE_APPROX:
     case ProofRewriteRule::EXISTS_ELIM:
     case ProofRewriteRule::QUANT_UNUSED_VARS:
-    case ProofRewriteRule::DT_INST:
     case ProofRewriteRule::DT_COLLAPSE_SELECTOR:
     case ProofRewriteRule::DT_COLLAPSE_TESTER:
     case ProofRewriteRule::DT_COLLAPSE_TESTER_SINGLETON:
@@ -368,7 +385,16 @@ bool EoPrinter::isHandledTheoryRewrite(const Options& opts,
     }
     case ProofRewriteRule::ARITH_POW_ELIM:
     case ProofRewriteRule::ARRAYS_SELECT_CONST:
+    case ProofRewriteRule::BETA_REDUCE:
     case ProofRewriteRule::LAMBDA_ELIM:
+    // bags is an expert theory
+    case ProofRewriteRule::BAGS_TABLE_PROJECT_ELIM:
+    // tuple.project is in the expert signature
+    case ProofRewriteRule::DT_TUPLE_PROJECT_ELIM:
+    // nullables are in the expert signature
+    case ProofRewriteRule::DT_NULLABLE_LIFT_ELIM:
+    case ProofRewriteRule::DT_NULLABLE_LIFT_NULL:
+    case ProofRewriteRule::DT_NULLABLE_LIFT_SOME:
       // only supported in unrestricted builds
       if (opts.base.safeMode == options::SafeMode::UNRESTRICTED)
       {
@@ -421,6 +447,13 @@ bool EoPrinter::isHandledBitblastStep(const Node& eq)
       break;
   }
   return false;
+}
+
+bool EoPrinter::isAlphaCardSupported(const Options& opts)
+{
+  // the minimum maximum code point supported by Ethos is 127
+  return opts.strings.stringsAlphaCard >= 128
+         && opts.strings.stringsAlphaCard <= String::num_codes();
 }
 
 bool EoPrinter::canEvaluate(Node n)
@@ -649,7 +682,7 @@ std::string EoPrinter::getRuleName(const ProofNode* pfn) const
   ProofRule r = pfn->getRule();
   if (r == ProofRule::DSL_REWRITE)
   {
-    ProofRewriteRule id;
+    ProofRewriteRule id = ProofRewriteRule::NONE;
     rewriter::getRewriteRule(pfn->getArguments()[0], id);
     std::stringstream ss;
     ss << id;
@@ -657,7 +690,7 @@ std::string EoPrinter::getRuleName(const ProofNode* pfn) const
   }
   else if (r == ProofRule::THEORY_REWRITE)
   {
-    ProofRewriteRule id;
+    ProofRewriteRule id = ProofRewriteRule::NONE;
     rewriter::getRewriteRule(pfn->getArguments()[0], id);
     std::stringstream ss;
     ss << id;
@@ -959,23 +992,18 @@ void EoPrinter::print(EoPrintChannelOut& aout,
       {
         continue;
       }
-      // define-fun are HO equalities.
       size_t id = allocateAssumeId(n, wasAlloc);
       Node f = d_tproc.convert(n[0]);
       Node lam = d_tproc.convert(n[1]);
       if (options().proof.proofPrintReference)
       {
-        // When referencing the original input, the checker has read the
-        // define-fun as an assertion equating the symbol with its body, so
-        // the equality is an assumption of the proof.
+        // The definitions are not printed above. In the reference file, they
+        // are assertions over declared symbols.
         ao->printAssume(f.eqNode(lam), id, false);
+        continue;
       }
-      else
-      {
-        // Otherwise the symbol was printed as a macro that expands to its
-        // body, hence the equality is provable by refl.
-        ao->printStep("refl", f.eqNode(lam), id, {}, {lam});
-      }
+      // define-fun are HO equalities that can be proven by refl
+      ao->printStep("refl", f.eqNode(lam), id, {}, {lam});
     }
     // [5] print proof body
     printProofInternal(ao, pnBody, i == 1);
@@ -1368,7 +1396,7 @@ void EoPrinter::printStepPost(EoPrintChannel* out, const ProofNode* pn)
       ss << pn->getRule();
       if (pn->getRule() == ProofRule::THEORY_REWRITE)
       {
-        ProofRewriteRule prid;
+        ProofRewriteRule prid = ProofRewriteRule::NONE;
         rewriter::getRewriteRule(pn->getArguments()[0], prid);
         ss << " (" << prid << ")";
       }
@@ -1390,6 +1418,12 @@ void EoPrinter::printStepPost(EoPrintChannel* out, const ProofNode* pn)
                         premises,
                         pn->getArguments(),
                         conclusion);
+    return;
+  }
+  if (r == ProofRule::ANNOTATE)
+  {
+    Assert(premises.size() == 1);
+    d_pletMap[pn] = premises[0];
     return;
   }
   std::string rname = getRuleName(pn);
