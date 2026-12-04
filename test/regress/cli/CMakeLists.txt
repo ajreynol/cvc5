@@ -2043,7 +2043,9 @@ set(regress_0_tests
   regress0/quantifiers/mbqi-const-array.smt2
   regress0/quantifiers/mbqi-simple.smt2
   regress0/quantifiers/merge-shadow.smt2
+  regress0/quantifiers/miniscope-agg-split.smt2
   regress0/quantifiers/miniscope-ite.smt2
+  regress0/quantifiers/miniscope-user-pattern-var.smt2
   regress0/quantifiers/mix-complete-strat.smt2
   regress0/quantifiers/mix-match.smt2
   regress0/quantifiers/mix-simp.smt2
