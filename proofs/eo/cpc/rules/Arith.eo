@@ -43,7 +43,7 @@
   :signature (Bool Bool) Bool
   (
   (($mk_arith_sum_ub_rec true acc)  acc)
-  (($mk_arith_sum_ub_rec (and (r1 a1 b1) tail) (r2 a2 b2))
+  (($mk_arith_sum_ub_rec (_ and (r1 a1 b1) tail) (r2 a2 b2))
     ($mk_arith_sum_ub_rec tail ($arith_rel_sum r1 r2 (+ a1 a2) (+ b1 b2))))
   )
 )
@@ -57,8 +57,8 @@
   ((T Type) (r (-> T T Bool)) (a T) (b T) (tail Bool :list))
   :signature (Bool) Bool
   (
-  (($mk_arith_sum_ub (and (r a b) tail))
-    ($mk_arith_sum_ub_rec (eo::list_rev and (and (r a b) tail))
+  (($mk_arith_sum_ub (_ and (r a b) tail))
+    ($mk_arith_sum_ub_rec (eo::list_rev and (_ and (r a b) tail))
       (eo::define ((zero ($arith_mk_zero (eo::typeof a)))) (= zero zero))))
   )
 )
@@ -339,13 +339,13 @@
   :signature (Bool Bool T) Bool
   (
   ; ensures non-empty
-  (($mk_arith_mult_sign_sgn sgn (and (not (= t z)) F) (* t t m))
+  (($mk_arith_mult_sign_sgn sgn (_ and (not (= t z)) F) (* t t m))
     (eo::requires (eo::to_q z) 0/1
       ($mk_arith_mult_sign_sgn sgn F ($strip_even_exponent t m))))
-  (($mk_arith_mult_sign_sgn sgn (and (> t z) F) (* t m))
+  (($mk_arith_mult_sign_sgn sgn (_ and (> t z) F) (* t m))
     (eo::requires (eo::to_q z) 0/1
       ($mk_arith_mult_sign_sgn sgn F ($strip_even_exponent t m))))
-  (($mk_arith_mult_sign_sgn sgn (and (< t z) F) (* t m))
+  (($mk_arith_mult_sign_sgn sgn (_ and (< t z) F) (* t m))
     (eo::requires (eo::to_q z) 0/1
       ($mk_arith_mult_sign_sgn (eo::not sgn) F ($strip_even_exponent t m))))
   ; base case
@@ -362,9 +362,9 @@
 (program $to_cube ((F1 Bool) (F2 Bool :list))
   :signature (Bool) Bool
   (
-  (($to_cube (and F1 F2)) (and F1 F2))
+  (($to_cube (_ and F1 F2)) (_ and F1 F2))
   (($to_cube true)        true)
-  (($to_cube F1)          (and F1))
+  (($to_cube F1)          (_ and F1 true))
   )
 )
 
@@ -399,11 +399,11 @@
   ((T Type) (a T) (b T) (r (-> T T Bool)) (t T) (u T) (z T) (B Bool :list))
   :signature (Bool Bool) Bool
   (
-  (($mk_arith_mult_abs_comparison_rec (and (r (abs t) (abs u)) B) (r a b))
+  (($mk_arith_mult_abs_comparison_rec (_ and (r (abs t) (abs u)) B) (r a b))
     ($mk_arith_mult_abs_comparison_rec B
       (r (eo::list_concat * a (* t)) (eo::list_concat * b (* u)))))
   (($mk_arith_mult_abs_comparison_rec
-      (and (and (= (abs t) (abs u)) (not (= t z))) B)
+      (_ and (and (= (abs t) (abs u)) (not (= t z))) B)
       (> a b))
     (eo::requires
       (eo::to_q z)
@@ -422,9 +422,9 @@
 (program $mk_arith_mult_abs_comparison ((T Type) (t T) (u T) (B Bool :list))
   :signature (Bool) Bool
   (
-  (($mk_arith_mult_abs_comparison (and (> (abs t) (abs u)) B))
+  (($mk_arith_mult_abs_comparison (_ and (> (abs t) (abs u)) B))
     ($mk_arith_mult_abs_comparison_rec B (> (* t) (* u))))
-  (($mk_arith_mult_abs_comparison (and (= (abs t) (abs u)) B))
+  (($mk_arith_mult_abs_comparison (_ and (= (abs t) (abs u)) B))
     ($mk_arith_mult_abs_comparison_rec B (= (* t) (* u))))
   )
 )

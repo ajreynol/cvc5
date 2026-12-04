@@ -49,7 +49,7 @@
 (program $mk_trans ((U Type) (t1 U) (t2 U) (t3 U) (t4 U) (tail Bool :list))
   :signature (U U Bool) Bool
   (
-  (($mk_trans t1 t2 (and (= t3 t4) tail))
+  (($mk_trans t1 t2 (_ and (= t3 t4) tail))
     (eo::requires t2 t3 ($mk_trans t1 t4 tail)))
   (($mk_trans t1 t2 true) (= t1 t2))
   )
@@ -64,7 +64,7 @@
 ;   and the right hand side of the last equality, assuming that the right hand
 ;   side of each equality matches the left hand side of the one that follows it.
 (declare-rule trans ((T Type) (t1 T) (t2 T) (tail Bool :list))
-  :premise-list (and (= t1 t2) tail) and
+  :premise-list (_ and (= t1 t2) tail) and
   :conclusion ($mk_trans t1 t2 tail)
 )
 
@@ -80,7 +80,7 @@
   ((T Type) (U Type) (f (-> T U)) (t1 U) (t2 U) (tail Bool :list))
   :signature (U Bool) U
   (
-  (($mk_cong_rhs (f t1) (and (= t1 t2) tail)) (_ ($mk_cong_rhs f tail) t2))
+  (($mk_cong_rhs (f t1) (_ and (= t1 t2) tail)) (_ ($mk_cong_rhs f tail) t2))
   (($mk_cong_rhs f true)                      f)
   )
 )
@@ -117,7 +117,7 @@
   ((U Type) (f (-> U U U)) (s1 U) (s2 U) (t U :list) (tail Bool :list) (nil U))
   :signature (U Bool) U
   (
-  (($mk_nary_cong_rhs (f s1 t) (and (= s1 s2) tail))
+  (($mk_nary_cong_rhs (f s1 t) (_ and (= s1 s2) tail))
     (_ f s2 ($mk_nary_cong_rhs t tail)))
   (($mk_nary_cong_rhs nil true) nil)
   )
@@ -219,7 +219,7 @@
     (tail Bool :list))
   :signature (U U Bool) Bool
   (
-  (($mk_ho_cong f1 f2 (and (= t1 t2) tail)) ($mk_ho_cong (f1 t1) (f2 t2) tail))
+  (($mk_ho_cong f1 f2 (_ and (= t1 t2) tail)) ($mk_ho_cong (f1 t1) (f2 t2) tail))
   (($mk_ho_cong t1 t2 true)                 (= t1 t2))
   )
 )
@@ -234,7 +234,7 @@
 ; between the functions that are respectively applied to the arguments given by
 ;   the remaining equalities.
 (declare-rule ho_cong ((T Type) (t1 T) (t2 T) (tail Bool :list))
-  :premise-list (and (= t1 t2) tail) and
+  :premise-list (_ and (= t1 t2) tail) and
   :args ()
   :conclusion ($mk_ho_cong t1 t2 tail)
 )

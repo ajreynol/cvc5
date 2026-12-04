@@ -155,10 +155,10 @@
   (($run_evaluate (not b))  (eo::not ($run_evaluate b)))
   (($run_evaluate (ite b x y))
     (eo::ite ($run_evaluate b) ($run_evaluate x) ($run_evaluate y)))
-  (($run_evaluate (or b bs))  (eo::or ($run_evaluate b) ($run_evaluate bs)))
+  (($run_evaluate (_ or b bs))  (eo::or ($run_evaluate b) ($run_evaluate bs)))
   (($run_evaluate (=> b b2))
     (eo::or (eo::not ($run_evaluate b)) ($run_evaluate b2)))
-  (($run_evaluate (and b bs)) (eo::and ($run_evaluate b) ($run_evaluate bs)))
+  (($run_evaluate (_ and b bs)) (eo::and ($run_evaluate b) ($run_evaluate bs)))
   (($run_evaluate (xor b b2)) (eo::xor ($run_evaluate b) ($run_evaluate b2)))
   ; arithmetic
   (($run_evaluate (< x z))
@@ -465,10 +465,10 @@
     (xs2 (Seq U) :list))
   :signature (T) T
   (
-  (($get_aci_normal_form (or b1 b2))
-    (@aci.sorted or ($get_ai_norm (or b1 b2))))
-  (($get_aci_normal_form (and b1 b2))
-    (@aci.sorted and ($get_ai_norm (and b1 b2))))
+  (($get_aci_normal_form (_ or b1 b2))
+    (@aci.sorted or ($get_ai_norm (_ or b1 b2))))
+  (($get_aci_normal_form (_ and b1 b2))
+    (@aci.sorted and ($get_ai_norm (_ and b1 b2))))
   (($get_aci_normal_form (re.union r1 r2))
     (@aci.sorted re.union ($get_ai_norm (re.union r1 r2))))
   (($get_aci_normal_form (re.inter r1 r2))
@@ -541,8 +541,8 @@
     (xb1 (BitVec m)) (xb2 (BitVec m) :list))
   :signature (S) S
   (
-  (($get_zero (or b1 b2))       true)
-  (($get_zero (and b1 b2))      false)
+  (($get_zero (_ or b1 b2))       true)
+  (($get_zero (_ and b1 b2))      false)
   (($get_zero (re.union r1 r2)) re.all)
   (($get_zero (re.inter r1 r2)) re.none)
   (($get_zero (re.++ r1 r2))    re.none)

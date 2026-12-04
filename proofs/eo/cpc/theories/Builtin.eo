@@ -9,13 +9,13 @@
 ;   This function is declared in SMT-LIB to be :left-assoc. We
 ;   declare it to be :right-assoc-nil to model cvc5's treatment of variadic
 ;   functions.
-(declare-const or (-> Bool Bool Bool) :right-assoc-nil false)
+(declare-const or (-> Bool Bool Bool) :right-assoc-non-singleton-nil false)
 
 ; disclaimer: >
 ;   This function is declared in SMT-LIB to be :left-assoc. We
 ;   declare it to be :right-assoc-nil to model cvc5's treatment of variadic
 ;   functions.
-(declare-const and (-> Bool Bool Bool) :right-assoc-nil true)
+(declare-const and (-> Bool Bool Bool) :right-assoc-non-singleton-nil true)
 
 (declare-const => (-> Bool Bool Bool) :right-assoc)
 

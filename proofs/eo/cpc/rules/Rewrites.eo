@@ -377,7 +377,7 @@
   :args (x1 y1 zs1)
   :conclusion
     (= (not (or x1 y1 zs1))
-      (and (not x1) (not (eo::list_singleton_elim or (or y1 zs1)))))
+      (and (not x1) (not (eo::list_singleton_elim or (_ or y1 zs1)))))
 )
 
 (declare-rule bool-implies-de-morgan ((x1 Bool) (y1 Bool))
@@ -389,7 +389,7 @@
   :args (x1 y1 zs1)
   :conclusion
     (= (not (and x1 y1 zs1))
-      (or (not x1) (not (eo::list_singleton_elim and (and y1 zs1)))))
+      (or (not x1) (not (eo::list_singleton_elim and (_ and y1 zs1)))))
 )
 
 (declare-rule bool-or-and-distrib
@@ -399,7 +399,7 @@
     (=
       (or (and y1 y2 ys1) z1 zs1)
       (and (or y1 z1 zs1)
-        (or (eo::list_singleton_elim and (and y2 ys1)) z1 zs1)))
+        (or (eo::list_singleton_elim and (_ and y2 ys1)) z1 zs1)))
 )
 
 (declare-rule bool-implies-or-distrib
@@ -407,7 +407,7 @@
   :args (y1 y2 ys1 z1)
   :conclusion
     (= (=> (or y1 y2 ys1) z1)
-      (and (=> y1 z1) (=> (eo::list_singleton_elim or (or y2 ys1)) z1)))
+      (and (=> y1 z1) (=> (eo::list_singleton_elim or (_ or y2 ys1)) z1)))
 )
 
 (declare-rule bool-xor-refl ((x1 Bool))

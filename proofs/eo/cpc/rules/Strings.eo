@@ -297,7 +297,7 @@
   ((Es Bool :list) (s String) (r RegLan) (s1 String) (r1 RegLan))
   :signature (Bool Bool) Bool
   (
-  (($mk_re_concat (and (str.in_re s r) Es) (str.in_re s1 r1))
+  (($mk_re_concat (_ and (str.in_re s r) Es) (str.in_re s1 r1))
     ($mk_re_concat Es (str.in_re (_ str.++ s s1) (_ re.++ r r1))))
   (($mk_re_concat true (str.in_re s1 r1)) (str.in_re s1 r1))
   )
@@ -328,7 +328,7 @@
   :signature (String RegLan (@Pair String Bool)) Bool
   (
   (($mk_re_unfold_pos_star t r (@pair (str.++ k1 k2 k3) M))
-    (or (= t "") (str.in_re t r) (and (= t (str.++ k1 k2 k3)) M)))
+    (or (= t "") (str.in_re t r) (_ and (= t (str.++ k1 k2 k3)) M)))
   )
 )
 
