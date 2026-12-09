@@ -46,6 +46,20 @@ class ProofFinalCallback : protected EnvObj, public ProofNodeUpdaterCallback
   bool wasPedanticFailure(std::ostream& out) const;
 
  private:
+  /**
+   * Check the eigenvariable condition for pn. If pn is a congruence step over
+   * a binder, i.e. one of CONG, NARY_CONG or PAIRWISE_CONG whose argument is a
+   * closure, we raise an internal error if a variable bound by the closure
+   * occurs free in an assumption that is open in pn. Such a step is unsound,
+   * since the equalities between the bodies of the closures are then proven
+   * only under an assumption on the bound variables, not for all of their
+   * values. Note this check is not local to pn, and hence cannot be performed
+   * by the proof checker, which only considers the conclusions of the
+   * premises of a step.
+   *
+   * @param pn The proof node to check.
+   */
+  void checkEigenvariableCondition(ProofNode* pn);
   /** Counts number of postprocessed proof nodes for each kind of proof rule */
   HistogramStat<ProofRule> d_ruleCount;
   /**

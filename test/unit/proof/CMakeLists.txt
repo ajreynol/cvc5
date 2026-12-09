@@ -12,3 +12,5 @@
 # [[ Add lengthier description here ]]
 # \todo document this file
 ##
+
+cvc5_add_unit_test_white(proof_final_callback_white proof)

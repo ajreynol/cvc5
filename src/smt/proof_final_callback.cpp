@@ -12,11 +12,13 @@
 
 #include "smt/proof_final_callback.h"
 
+#include "expr/node_algorithm.h"
 #include "expr/skolem_manager.h"
 #include "options/base_options.h"
 #include "options/proof_options.h"
 #include "proof/eo/eo_printer.h"
 #include "proof/proof_checker.h"
+#include "proof/proof_node_algorithm.h"
 #include "proof/proof_node_manager.h"
 #include "rewriter/rewrite_db_term_process.h"
 #include "rewriter/rewrite_proof_rule.h"
@@ -102,6 +104,7 @@ void ProofFinalCallback::finalize(std::shared_ptr<ProofNode> pn)
   {
     pnm->ensureChecked(pn.get());
   }
+  checkEigenvariableCondition(pn.get());
   uint32_t plevel = pnm->getChecker()->getPedanticLevel(r);
   if (plevel != 0)
   {
@@ -290,6 +293,49 @@ void ProofFinalCallback::finalize(std::shared_ptr<ProofNode> pn)
           Trace("check-proof-steps")
               << "Original conclusion: " << conc << std::endl;
         }
+      }
+    }
+  }
+}
+
+void ProofFinalCallback::checkEigenvariableCondition(ProofNode* pn)
+{
+  ProofRule r = pn->getRule();
+  if (r != ProofRule::CONG && r != ProofRule::NARY_CONG
+      && r != ProofRule::PAIRWISE_CONG)
+  {
+    return;
+  }
+  const std::vector<Node>& args = pn->getArguments();
+  if (args.empty() || !args[0].isClosure())
+  {
+    return;
+  }
+  // Congruence over a binder concludes an equality between closures from
+  // equalities between their bodies, in which the bound variables are free.
+  // This is only sound if the proofs of the latter hold for all values of
+  // the bound variables, that is, if the bound variables do not occur free in
+  // any assumption that is open at this step.
+  std::vector<Node> fassumps;
+  expr::getFreeAssumptions(pn, fassumps);
+  if (fassumps.empty())
+  {
+    return;
+  }
+  const Node& bvl = args[0][0];
+  std::unordered_set<Node> bvs(bvl.begin(), bvl.end());
+  for (const Node& a : fassumps)
+  {
+    std::unordered_set<Node> fvs;
+    expr::getFreeVariables(a, fvs);
+    for (const Node& v : fvs)
+    {
+      if (bvs.find(v) != bvs.end())
+      {
+        InternalError() << "The proof violates the eigenvariable condition: "
+                           "a congruence step over the binder with variables "
+                        << bvl << " depends on the open assumption " << a
+                        << ", in which " << v << " occurs free.";
       }
     }
   }
