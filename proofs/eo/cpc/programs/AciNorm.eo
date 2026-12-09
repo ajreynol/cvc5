@@ -13,9 +13,7 @@
   :signature ((-> S S S) T T) T
   (
   (($get_ai_norm_rec f id (f x1 x2))
-    (eo::list_setof f
-      (eo::list_concat f ($get_ai_norm_rec f id x1) ($get_ai_norm_rec f id x2)))
-  )
+    (eo::list_concat f ($get_ai_norm_rec f id x1) ($get_ai_norm_rec f id x2)))
   (($get_ai_norm_rec f id id) id)
   (($get_ai_norm_rec f id x)  (_ f x id))
   )
@@ -31,7 +29,7 @@
   (
   (($get_ai_norm (f x y))
     (eo::define ((id (eo::nil f (eo::typeof (f x y)))))
-      (eo::list_singleton_elim f ($get_ai_norm_rec f id (f x y)))))
+      (eo::list_singleton_elim f (eo::list_setof f ($get_ai_norm_rec f id (f x y))))))
   )
 )
 
