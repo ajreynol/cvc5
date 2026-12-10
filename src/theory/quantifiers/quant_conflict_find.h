@@ -16,6 +16,7 @@
 #define QUANT_CONFLICT_FIND
 
 #include <ostream>
+#include <unordered_set>
 #include <vector>
 
 #include "context/cdhashmap.h"
@@ -83,6 +84,13 @@ class MatchGen : protected EnvObj
   static bool isHandledUfTerm(TNode n);
   // can this node be handled by the algorithm
   static bool isHandled(TNode n);
+  /**
+   * Returns the number of match generators that constructing one for formula n
+   * creates, or limit+1 if there are more than limit. Match generators have
+   * state, and thus are created for each occurrence of a subformula. Their
+   * number can be exponential in the size of n if it has shared subformulas.
+   */
+  static size_t getSize(TNode n, size_t limit);
 
  private:
   // determine variable order
@@ -154,7 +162,14 @@ class QuantInfo : protected EnvObj
   }
   VarMgMap::const_iterator var_mg_end() const { return d_var_mg.end(); }
   bool containsVarMg(size_t i) const { return var_mg_find(i) != var_mg_end(); }
-  bool matchGeneratorIsValid() const { return d_mg->isValid(); }
+  /**
+   * Is the match generator valid? It is not if the body of the quantified
+   * formula is not handled, or has too many occurrences of subformulas.
+   */
+  bool matchGeneratorIsValid() const
+  {
+    return d_mg != nullptr && d_mg->isValid();
+  }
   bool getNextMatch() { return d_mg->getNextMatch(); }
   bool reset_round();
   size_t getCurrentRepVar(size_t v);

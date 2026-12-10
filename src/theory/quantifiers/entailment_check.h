@@ -16,6 +16,7 @@
 #define CVC5__THEORY__QUANTIFIERS__ENTAILMENT_CHECK_H
 
 #include <map>
+#include <unordered_map>
 #include <vector>
 
 #include "expr/node.h"
@@ -130,13 +131,45 @@ class EntailmentCheck : protected EnvObj
                      bool subsRep,
                      bool useEntailmentTests,
                      bool reqHasTerm);
+  /**
+   * The results of getEntailedTerm2 and isEntailed2 for the subterms visited
+   * in a single call to getEntailedTerm or isEntailed, where the substitution
+   * and the equality engine do not change. This ensures that subterms that
+   * occur more than once are processed once. We only store the results for
+   * terms with children, where literals are excluded for isEntailed2.
+   */
+  struct EntailedCache
+  {
+    /** The result of getEntailedTerm2 */
+    std::unordered_map<TNode, TNode> d_terms;
+    /** The result of isEntailed2, for polarity false and true */
+    std::unordered_map<TNode, bool> d_formulas[2];
+  };
   /** helper for get entailed term */
-  TNode getEntailedTerm2(TNode n, std::map<TNode, TNode>& subs, bool subsRep);
+  TNode getEntailedTerm2(TNode n,
+                         std::map<TNode, TNode>& subs,
+                         bool subsRep,
+                         EntailedCache& cache);
+  /**
+   * Helper for getEntailedTerm2, called on terms with children that do not
+   * exist in the equality engine and are not cached.
+   */
+  TNode computeEntailedTerm(TNode n,
+                            std::map<TNode, TNode>& subs,
+                            bool subsRep,
+                            EntailedCache& cache);
   /** helper for is entailed */
   bool isEntailed2(TNode n,
                    std::map<TNode, TNode>& subs,
                    bool subsRep,
-                   bool pol);
+                   bool pol,
+                   EntailedCache& cache);
+  /** Helper for isEntailed2, called on formulas that are not cached. */
+  bool computeEntailed(TNode n,
+                       std::map<TNode, TNode>& subs,
+                       bool subsRep,
+                       bool pol,
+                       EntailedCache& cache);
   /** The quantifiers state object */
   QuantifiersState& d_qstate;
   /** Reference to the term database */

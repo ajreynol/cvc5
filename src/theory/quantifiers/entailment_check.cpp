@@ -14,6 +14,7 @@
 
 #include "theory/quantifiers/quantifiers_state.h"
 #include "theory/quantifiers/term_database.h"
+#include "theory/quantifiers/term_util.h"
 
 using namespace cvc5::internal::kind;
 using namespace cvc5::context;
@@ -190,7 +191,8 @@ Node EntailmentCheck::evaluateTerm2(TNode n,
 
 TNode EntailmentCheck::getEntailedTerm2(TNode n,
                                         std::map<TNode, TNode>& subs,
-                                        bool subsRep)
+                                        bool subsRep,
+                                        EntailedCache& cache)
 {
   Trace("term-db-entail") << "get entailed term : " << n << std::endl;
   if (d_qstate.hasTerm(n))
@@ -211,16 +213,35 @@ TNode EntailmentCheck::getEntailedTerm2(TNode n,
         Assert(d_qstate.getRepresentative(it->second) == it->second);
         return it->second;
       }
-      return getEntailedTerm2(it->second, subs, subsRep);
+      return getEntailedTerm2(it->second, subs, subsRep, cache);
     }
   }
-  else if (n.getKind() == Kind::ITE)
+  else if (n.getNumChildren() > 0)
+  {
+    std::unordered_map<TNode, TNode>::iterator it = cache.d_terms.find(n);
+    if (it != cache.d_terms.end())
+    {
+      return it->second;
+    }
+    TNode ret = computeEntailedTerm(n, subs, subsRep, cache);
+    cache.d_terms[n] = ret;
+    return ret;
+  }
+  return TNode::null();
+}
+
+TNode EntailmentCheck::computeEntailedTerm(TNode n,
+                                           std::map<TNode, TNode>& subs,
+                                           bool subsRep,
+                                           EntailedCache& cache)
+{
+  if (n.getKind() == Kind::ITE)
   {
     for (uint32_t i = 0; i < 2; i++)
     {
-      if (isEntailed2(n[0], subs, subsRep, i == 0))
+      if (isEntailed2(n[0], subs, subsRep, i == 0, cache))
       {
-        return getEntailedTerm2(n[i == 0 ? 1 : 2], subs, subsRep);
+        return getEntailedTerm2(n[i == 0 ? 1 : 2], subs, subsRep, cache);
       }
     }
   }
@@ -234,7 +255,7 @@ TNode EntailmentCheck::getEntailedTerm2(TNode n,
         std::vector<TNode> args;
         for (size_t i = 0, nchild = n.getNumChildren(); i < nchild; i++)
         {
-          TNode c = getEntailedTerm2(n[i], subs, subsRep);
+          TNode c = getEntailedTerm2(n[i], subs, subsRep, cache);
           if (c.isNull())
           {
             return TNode::null();
@@ -277,30 +298,56 @@ TNode EntailmentCheck::getEntailedTerm(TNode n,
                                        std::map<TNode, TNode>& subs,
                                        bool subsRep)
 {
-  return getEntailedTerm2(n, subs, subsRep);
+  EntailedCache cache;
+  return getEntailedTerm2(n, subs, subsRep, cache);
 }
 
 TNode EntailmentCheck::getEntailedTerm(TNode n)
 {
   std::map<TNode, TNode> subs;
-  return getEntailedTerm2(n, subs, false);
+  EntailedCache cache;
+  return getEntailedTerm2(n, subs, false, cache);
 }
 
 bool EntailmentCheck::isEntailed2(TNode n,
                                   std::map<TNode, TNode>& subs,
                                   bool subsRep,
-                                  bool pol)
+                                  bool pol,
+                                  EntailedCache& cache)
 {
   Trace("term-db-entail") << "Check entailed : " << n << ", pol = " << pol
                           << std::endl;
+  if (!TermUtil::isBoolConnectiveTerm(n))
+  {
+    return computeEntailed(n, subs, subsRep, pol, cache);
+  }
+  std::unordered_map<TNode, bool>& fcache = cache.d_formulas[pol ? 1 : 0];
+  std::unordered_map<TNode, bool>::iterator it = fcache.find(n);
+  if (it != fcache.end())
+  {
+    return it->second;
+  }
+  bool ret = computeEntailed(n, subs, subsRep, pol, cache);
+  fcache[n] = ret;
+  return ret;
+}
+
+bool EntailmentCheck::computeEntailed(TNode n,
+                                      std::map<TNode, TNode>& subs,
+                                      bool subsRep,
+                                      bool pol,
+                                      EntailedCache& cache)
+{
   Assert(n.getType().isBoolean());
   Kind k = n.getKind();
   if (k == Kind::EQUAL && !n[0].getType().isBoolean())
   {
-    TNode n1 = n[0].isConst() ? n[0] : getEntailedTerm2(n[0], subs, subsRep);
+    TNode n1 =
+        n[0].isConst() ? n[0] : getEntailedTerm2(n[0], subs, subsRep, cache);
     if (!n1.isNull())
     {
-      TNode n2 = n[1].isConst() ? n[1] : getEntailedTerm2(n[1], subs, subsRep);
+      TNode n2 =
+          n[1].isConst() ? n[1] : getEntailedTerm2(n[1], subs, subsRep, cache);
       if (!n2.isNull())
       {
         if (pol)
@@ -314,14 +361,14 @@ bool EntailmentCheck::isEntailed2(TNode n,
   }
   else if (k == Kind::NOT)
   {
-    return isEntailed2(n[0], subs, subsRep, !pol);
+    return isEntailed2(n[0], subs, subsRep, !pol, cache);
   }
   else if (k == Kind::OR || k == Kind::AND)
   {
     bool simPol = (pol && k == Kind::OR) || (!pol && k == Kind::AND);
     for (size_t i = 0, nchild = n.getNumChildren(); i < nchild; i++)
     {
-      if (isEntailed2(n[i], subs, subsRep, pol))
+      if (isEntailed2(n[i], subs, subsRep, pol, cache))
       {
         if (simPol)
         {
@@ -344,11 +391,11 @@ bool EntailmentCheck::isEntailed2(TNode n,
     Assert(n[0].getType().isBoolean());
     for (size_t i = 0; i < 2; i++)
     {
-      if (isEntailed2(n[0], subs, subsRep, i == 0))
+      if (isEntailed2(n[0], subs, subsRep, i == 0, cache))
       {
         size_t ch = (k == Kind::EQUAL || i == 0) ? 1 : 2;
         bool reqPol = (k == Kind::ITE || i == 0) ? pol : !pol;
-        return isEntailed2(n[ch], subs, subsRep, reqPol);
+        return isEntailed2(n[ch], subs, subsRep, reqPol, cache);
       }
     }
   }
@@ -356,13 +403,13 @@ bool EntailmentCheck::isEntailed2(TNode n,
   {
     if (!pol)
     {
-      return isEntailed2(n[1], subs, subsRep, pol);
+      return isEntailed2(n[1], subs, subsRep, pol, cache);
     }
   }
   else if (k == Kind::BOUND_VARIABLE || k == Kind::APPLY_UF)
   {
     // handles APPLY_UF, Boolean variable cases
-    TNode n1 = getEntailedTerm2(n, subs, subsRep);
+    TNode n1 = getEntailedTerm2(n, subs, subsRep, cache);
     if (!n1.isNull())
     {
       Assert(d_qstate.hasTerm(n1));
@@ -379,7 +426,8 @@ bool EntailmentCheck::isEntailed2(TNode n,
 bool EntailmentCheck::isEntailed(TNode n, bool pol)
 {
   std::map<TNode, TNode> subs;
-  return isEntailed2(n, subs, false, pol);
+  EntailedCache cache;
+  return isEntailed2(n, subs, false, pol, cache);
 }
 
 bool EntailmentCheck::isEntailed(TNode n,
@@ -387,7 +435,8 @@ bool EntailmentCheck::isEntailed(TNode n,
                                  bool subsRep,
                                  bool pol)
 {
-  return isEntailed2(n, subs, subsRep, pol);
+  EntailedCache cache;
+  return isEntailed2(n, subs, subsRep, pol, cache);
 }
 
 }  // namespace quantifiers

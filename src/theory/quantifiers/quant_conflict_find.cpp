@@ -12,6 +12,9 @@
 
 #include "theory/quantifiers/quant_conflict_find.h"
 
+#include <algorithm>
+#include <unordered_map>
+
 #include "base/configuration.h"
 #include "expr/node_algorithm.h"
 #include "options/quantifiers_options.h"
@@ -32,6 +35,13 @@ using namespace std;
 namespace cvc5::internal {
 namespace theory {
 namespace quantifiers {
+
+/**
+ * The maximum number of match generators to construct for the body of a
+ * quantified formula. Conflict-based instantiation ignores the quantified
+ * formulas that exceed it.
+ */
+static constexpr size_t s_maxMatchGen = 10000;
 
 QuantInfo::QuantInfo(Env& env,
                      QuantifiersState& qs,
@@ -62,6 +72,13 @@ QuantInfo::QuantInfo(Env& env,
   }
 
   registerNode(qn, true, true);
+
+  if (MatchGen::getSize(qn, s_maxMatchGen) > s_maxMatchGen)
+  {
+    Trace("qcf-invalid") << "QCF invalid : body of formula is too large."
+                         << std::endl;
+    return;
+  }
 
   Trace("qcf-qregister") << "- Make match gen structure..." << std::endl;
   d_mg = std::make_unique<MatchGen>(d_env, p, this, qn);
@@ -1476,6 +1493,49 @@ MatchGen::MatchGen(
   Trace("qcf-qregister-debug") << "Done make match gen " << n << ", type = ";
   debugPrintType("qcf-qregister-debug", d_type);
   Trace("qcf-qregister-debug") << std::endl;
+}
+
+size_t MatchGen::getSize(TNode n, size_t limit)
+{
+  std::unordered_map<TNode, size_t> visited;
+  std::vector<TNode> visit{n};
+  while (!visit.empty())
+  {
+    TNode cur = visit.back();
+    auto [it, inserted] = visited.emplace(cur, 0);
+    if (!inserted && it->second > 0)
+    {
+      visit.pop_back();
+      continue;
+    }
+    // the children of the match generator for cur, see the constructor
+    TNode f = cur.getKind() == Kind::NOT ? cur[0] : cur;
+    std::vector<TNode> children;
+    if (expr::hasBoundVar(cur) && isHandledBoolConnective(f))
+    {
+      if (f.getKind() == Kind::FORALL)
+      {
+        children.push_back(f[1]);
+      }
+      else
+      {
+        children.insert(children.end(), f.begin(), f.end());
+      }
+    }
+    if (inserted && !children.empty())
+    {
+      visit.insert(visit.end(), children.begin(), children.end());
+      continue;
+    }
+    visit.pop_back();
+    size_t size = 1;
+    for (TNode c : children)
+    {
+      size = std::min(size + visited[c], limit + 1);
+    }
+    visited[cur] = size;
+  }
+  return visited[n];
 }
 
 void MatchGen::collectBoundVar(Node n,
