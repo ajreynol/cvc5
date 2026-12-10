@@ -133,6 +133,7 @@ option(USE_CRYPTOMINISAT "Use CryptoMiniSat SAT solver")
 option(USE_EDITLINE      "Use Editline for better interactive support")
 option(USE_GLPK          "Use GLPK simplex solver")
 option(USE_KISSAT        "Use Kissat SAT solver")
+option(USE_MIMALLOC      "Use the mimalloc memory allocator in the cvc5 binary")
 option(USE_MPFR          "Use MPFR for FP constant folding instead of SymFPU")
 option(USE_POLY          "Use LibPoly for polynomial arithmetic")
 option(USE_NORMALIZ      "Use Normaliz for liastar solver extension")
@@ -238,18 +239,26 @@ endif()
 
 # Note: Module CodeCoverage requires the name of the debug build to conform
 #       to cmake standards (first letter uppercase).
-set(BUILD_TYPES Production Debug Testing Competition)
+set(BUILD_TYPES Unrestricted Stable Safe Debug Testing Competition)
 
 if(ENABLE_ASAN OR ENABLE_UBSAN OR ENABLE_TSAN)
   set(CMAKE_BUILD_TYPE Debug)
 endif()
 
-# Set the default build type to Production
+# Set the default build type to Unrestricted
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE
-      Production CACHE STRING "Options are: ${BUILD_TYPES}" FORCE)
+      Unrestricted CACHE STRING "Options are: ${BUILD_TYPES}" FORCE)
   # Provide drop down menu options in cmake-gui
   set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS ${BUILD_TYPES})
+endif()
+
+# Deprecated alias for build type Unrestricted.
+if(CMAKE_BUILD_TYPE STREQUAL "Production")
+  message(DEPRECATION
+    "Build type 'Production' is deprecated, use 'Unrestricted' instead.")
+  set(CMAKE_BUILD_TYPE
+      Unrestricted CACHE STRING "Options are: ${BUILD_TYPES}" FORCE)
 endif()
 
 # Check if specified build type is valid.
@@ -350,14 +359,47 @@ endif()
 
 #-----------------------------------------------------------------------------#
 # Use interprocedural optimization if requested
+#
+# In static builds, the static libraries are built with fat LTO objects, which
+# contain regular object code in addition to the LTO bytecode. The LTO
+# bytecode is used to link the cvc5 binary, and removed from the installed
+# libraries (see strip_lto_static_library). Otherwise, every program linked
+# against libcvc5.a would perform an LTO link of all of cvc5 (which takes
+# minutes and requires the same GCC version). The tests are linked with
+# -fno-lto for the same reason. Only GCC supports this reliably, so IPO is
+# disabled for static builds with other compilers.
 
 if(ENABLE_IPO)
   check_ipo_supported(RESULT have_ipo_support)
-  if(have_ipo_support)
-    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION TRUE)
-  else()
+  if(NOT have_ipo_support)
     message(STATUS "Interprocedural optimization not supported.")
     set(ENABLE_IPO OFF)
+  elseif(NOT BUILD_SHARED_LIBS AND NOT CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    message(STATUS
+      "Interprocedural optimization in static builds requires GCC, disabled.")
+    set(ENABLE_IPO OFF)
+  else()
+    if(NOT BUILD_SHARED_LIBS)
+      # Appended (and not substituted for CMake's -fno-fat-lto-objects) so that
+      # it takes effect whatever CMake's defaults are: the last flag wins.
+      foreach(lang C CXX)
+        list(APPEND CMAKE_${lang}_COMPILE_OPTIONS_IPO -ffat-lto-objects)
+      endforeach()
+    endif()
+    # CMake < 3.24 passes plain -flto to GCC, so lto-wrapper compiles the LTRANS
+    # partitions serially at link time ("using serial compilation of N LTRANS
+    # jobs"). Request parallel LTRANS compilation, as CMake >= 3.24 does. This
+    # can be removed once cmake_minimum_required is raised to 3.24 or later.
+    # Like CMake, skip GCC < 11 on Windows, which may not support -flto=auto.
+    if(CMAKE_VERSION VERSION_LESS 3.24
+       AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU"
+       AND (NOT CMAKE_HOST_WIN32
+            OR NOT CMAKE_CXX_COMPILER_VERSION VERSION_LESS 11.0))
+      foreach(lang C CXX)
+        list(APPEND CMAKE_${lang}_LINK_OPTIONS_IPO -flto=auto)
+      endforeach()
+    endif()
+    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION TRUE)
   endif()
 endif()
 
@@ -631,6 +673,19 @@ if(USE_KISSAT)
   add_definitions(-DCVC5_USE_KISSAT)
 endif()
 
+if(USE_MIMALLOC)
+  # mimalloc replaces malloc and friends by linking its object file into the
+  # cvc5 binary (never into libcvc5). This is not supported on Windows and for
+  # WebAssembly, and it conflicts with the sanitizers' own allocators.
+  if(WIN32 OR NOT (WASM STREQUAL "OFF"))
+    message(FATAL_ERROR "mimalloc is not supported on this platform.")
+  endif()
+  if(ENABLE_ASAN OR ENABLE_TSAN)
+    message(FATAL_ERROR "mimalloc cannot be used together with ASan or TSan.")
+  endif()
+  find_package(MiMalloc REQUIRED)
+endif()
+
 # disable libraries that cannot be used in safe mode
 if(ENABLE_SAFE_MODE)
   if(USE_POLY)
@@ -747,6 +802,12 @@ if(BUILD_DOCS)
   add_subdirectory(docs)
 endif()
 
+# In static builds, link the tests against the regular object code in the
+# fat LTO objects (see "Use interprocedural optimization" above).
+if(ENABLE_IPO AND NOT BUILD_SHARED_LIBS)
+  set(CMAKE_INTERPROCEDURAL_OPTIMIZATION FALSE)
+  add_link_options(-fno-lto)
+endif()
 add_subdirectory(test)
 
 include(target-graphs)
@@ -854,8 +915,6 @@ if (ENABLE_SAFE_MODE)
   print_config("Build profile             " "safe")
 elseif (ENABLE_STABLE_MODE)
   print_config("Build profile             " "stable")
-elseif (CVC5_BUILD_PROFILE_STRING STREQUAL "production")
-  print_config("Build profile             " "unrestricted")
 else()
   print_config("Build profile             " "${CVC5_BUILD_PROFILE_STRING}")
 endif()
@@ -900,6 +959,7 @@ else()
   print_config("FP literal backend        " "symfpu" FOUND_SYSTEM ${SymFPU_FOUND_SYSTEM})
 endif()
 print_config("Editline                  " ${USE_EDITLINE})
+print_config("mimalloc                  " ${USE_MIMALLOC})
 message("")
 print_config("Api docs                  " ${BUILD_DOCS})
 message("")

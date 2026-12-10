@@ -53,7 +53,12 @@ class MasterNotifyClass : public theory::eq::EqualityEngineNotify
                                  CVC5_UNUSED TNode t2) override
   {
   }
-  void eqNotifyMerge(CVC5_UNUSED TNode t1, CVC5_UNUSED TNode t2) override;
+  /**
+   * Called when two equivalence classes merge in the master equality engine.
+   * This is forwarded to the modules of the quantifiers engine only, and not
+   * to the term database, whose relevant terms come only from facts.
+   */
+  void eqNotifyMerge(TNode t1, TNode t2) override;
   void eqNotifyDisequal(CVC5_UNUSED TNode t1,
                         CVC5_UNUSED TNode t2,
                         CVC5_UNUSED TNode reason) override
