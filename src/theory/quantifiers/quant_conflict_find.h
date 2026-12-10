@@ -16,7 +16,6 @@
 #define QUANT_CONFLICT_FIND
 
 #include <ostream>
-#include <unordered_set>
 #include <vector>
 
 #include "context/cdhashmap.h"
@@ -42,7 +41,8 @@ class MatchGen : protected EnvObj
            QuantConflictFind* p,
            QuantInfo* qi,
            Node n,
-           bool isVar = false);
+           bool isVar = false,
+           const std::vector<size_t>& bvars = {});
 
   // type of the match generator
   enum
@@ -63,6 +63,16 @@ class MatchGen : protected EnvObj
   bool d_tgt_orig;
   bool d_wasSet;
   Node d_n;
+  /**
+   * The subformulas to construct match generators for, if this is a formula.
+   */
+  std::vector<Node> d_childNodes;
+  /**
+   * The match generators for d_childNodes. Since match generators have state,
+   * we use one for each occurrence of a subformula, where the number of
+   * occurrences may be exponential if the formula has shared subformulas.
+   * Thus, these are null until they are first needed, see getChild.
+   */
   std::vector<std::unique_ptr<MatchGen>> d_children;
   short d_type;
   bool d_type_not;
@@ -71,6 +81,9 @@ class MatchGen : protected EnvObj
    * Called once at the beginning of each full/last-call effort, prior to
    * processing this match generator. This method returns false if the reset
    * failed, e.g. if a conflict was encountered during term indexing.
+   *
+   * The children of this match generator are not reset by this call, but when
+   * they are first used in the round, see d_needsResetRound.
    */
   bool reset_round();
   void reset(bool tgt);
@@ -84,26 +97,26 @@ class MatchGen : protected EnvObj
   static bool isHandledUfTerm(TNode n);
   // can this node be handled by the algorithm
   static bool isHandled(TNode n);
-  /**
-   * Returns the number of match generators that constructing one for formula n
-   * creates, or limit+1 if there are more than limit. Match generators have
-   * state, and thus are created for each occurrence of a subformula. Their
-   * number can be exponential in the size of n if it has shared subformulas.
-   */
-  static size_t getSize(TNode n, size_t limit);
 
  private:
-  // determine variable order
-  void determineVariableOrder(std::vector<size_t>& bvars);
+  /**
+   * Get the formulas to construct match generators for as the children of the
+   * match generator for formula n. This is empty if n is not a Boolean
+   * connective that has bound variables.
+   */
+  static void getChildNodes(TNode n, std::vector<Node>& children);
+  /**
+   * Determine the order in which to process the children, and the variables
+   * that are bound when processing each of them.
+   */
+  void determineVariableOrder();
   void collectBoundVar(Node n,
                        std::vector<int>& cbvars,
                        std::map<Node, bool>& visited,
                        bool& hasNested);
-  size_t getNumChildren() const { return d_children.size(); }
-  MatchGen* getChild(size_t i) const
-  {
-    return d_children[d_children_order[i]].get();
-  }
+  size_t getNumChildren() const { return d_childNodes.size(); }
+  /** Get the i^th child in the order, which is constructed if necessary. */
+  MatchGen* getChild(size_t i);
   bool doMatching();
   /** The parent who owns this class */
   QuantConflictFind* d_parent;
@@ -112,8 +125,14 @@ class MatchGen : protected EnvObj
   // current children information
   int d_child_counter;
   bool d_use_children;
-  // children of this object
+  // children of this object, computed when the first child is needed
   std::vector<size_t> d_children_order;
+  /** The variables that are bound when this is processed */
+  std::vector<size_t> d_bvars;
+  /** The variables that are bound when each child is processed */
+  std::vector<std::vector<size_t>> d_childBvars;
+  /** Whether we must call reset_round before using this */
+  bool d_needsResetRound;
   // current matching information
   std::vector<TNodeTrie*> d_qn;
   std::vector<std::map<TNode, TNodeTrie>::iterator> d_qni;
@@ -162,14 +181,7 @@ class QuantInfo : protected EnvObj
   }
   VarMgMap::const_iterator var_mg_end() const { return d_var_mg.end(); }
   bool containsVarMg(size_t i) const { return var_mg_find(i) != var_mg_end(); }
-  /**
-   * Is the match generator valid? It is not if the body of the quantified
-   * formula is not handled, or has too many occurrences of subformulas.
-   */
-  bool matchGeneratorIsValid() const
-  {
-    return d_mg != nullptr && d_mg->isValid();
-  }
+  bool matchGeneratorIsValid() const { return d_mg->isValid(); }
   bool getNextMatch() { return d_mg->getNextMatch(); }
   bool reset_round();
   size_t getCurrentRepVar(size_t v);
@@ -197,6 +209,11 @@ class QuantInfo : protected EnvObj
 
  private:
   void registerNode(Node n, bool hasPol, bool pol, bool beneathQuant = false);
+  /**
+   * Returns true if we can construct valid match generators for formula n and
+   * all of its subformulas.
+   */
+  bool isHandledFormula(Node n);
   /** The nodes that have been registered by registerNode */
   std::unordered_set<Node> d_registered;
   void flatten(Node n, bool beneathQuant);

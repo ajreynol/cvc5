@@ -12,9 +12,6 @@
 
 #include "theory/quantifiers/quant_conflict_find.h"
 
-#include <algorithm>
-#include <unordered_map>
-
 #include "base/configuration.h"
 #include "expr/node_algorithm.h"
 #include "options/quantifiers_options.h"
@@ -35,13 +32,6 @@ using namespace std;
 namespace cvc5::internal {
 namespace theory {
 namespace quantifiers {
-
-/**
- * The maximum number of match generators to construct for the body of a
- * quantified formula. Conflict-based instantiation ignores the quantified
- * formulas that exceed it.
- */
-static constexpr size_t s_maxMatchGen = 10000;
 
 QuantInfo::QuantInfo(Env& env,
                      QuantifiersState& qs,
@@ -73,15 +63,12 @@ QuantInfo::QuantInfo(Env& env,
 
   registerNode(qn, true, true);
 
-  if (MatchGen::getSize(qn, s_maxMatchGen) > s_maxMatchGen)
-  {
-    Trace("qcf-invalid") << "QCF invalid : body of formula is too large."
-                         << std::endl;
-    return;
-  }
-
   Trace("qcf-qregister") << "- Make match gen structure..." << std::endl;
   d_mg = std::make_unique<MatchGen>(d_env, p, this, qn);
+  if (!isHandledFormula(qn))
+  {
+    d_mg->setInvalid();
+  }
 
   if (d_mg->isValid())
   {
@@ -110,17 +97,7 @@ QuantInfo::QuantInfo(Env& env,
           d_mg->setInvalid();
           break;
         }
-        else
-        {
-          std::vector<size_t> bvars;
-          d_var_mg[j]->determineVariableOrder(bvars);
-        }
       }
-    }
-    if (d_mg->isValid())
-    {
-      std::vector<size_t> bvars;
-      d_mg->determineVariableOrder(bvars);
     }
   }
   else
@@ -298,6 +275,28 @@ void QuantInfo::registerNode(Node n, bool hasPol, bool pol, bool beneathQuant)
       }
     }
   }
+}
+
+bool QuantInfo::isHandledFormula(Node n)
+{
+  std::unordered_set<Node> visited;
+  std::vector<Node> visit{n};
+  while (!visit.empty())
+  {
+    Node cur = visit.back();
+    visit.pop_back();
+    if (!visited.insert(cur).second)
+    {
+      continue;
+    }
+    MatchGen mg(d_env, d_parent, this, cur);
+    if (!mg.isValid())
+    {
+      return false;
+    }
+    visit.insert(visit.end(), mg.d_childNodes.begin(), mg.d_childNodes.end());
+  }
+  return true;
 }
 
 void QuantInfo::flatten(Node n, bool beneathQuant)
@@ -1349,8 +1348,12 @@ void QuantInfo::debugPrintMatch(CVC5_UNUSED const char* c) const
   }
 }
 
-MatchGen::MatchGen(
-    Env& env, QuantConflictFind* p, QuantInfo* qi, Node n, bool isVar)
+MatchGen::MatchGen(Env& env,
+                   QuantConflictFind* p,
+                   QuantInfo* qi,
+                   Node n,
+                   bool isVar,
+                   const std::vector<size_t>& bvars)
     : EnvObj(env),
       d_tgt(),
       d_tgt_orig(),
@@ -1360,6 +1363,8 @@ MatchGen::MatchGen(
       d_type_not(),
       d_parent(p),
       d_qi(qi),
+      d_bvars(bvars),
+      d_needsResetRound(true),
       d_matched_basis(),
       d_binding()
 {
@@ -1426,20 +1431,8 @@ MatchGen::MatchGen(
       {
         // non-literals
         d_type = typ_formula;
-        for (unsigned i = 0; i < d_n.getNumChildren(); i++)
-        {
-          if (d_n.getKind() != Kind::FORALL || i == 1)
-          {
-            std::unique_ptr<MatchGen> mg =
-                std::make_unique<MatchGen>(d_env, p, qi, d_n[i], false);
-            if (!mg->isValid())
-            {
-              setInvalid();
-              break;
-            }
-            d_children.push_back(std::move(mg));
-          }
-        }
+        getChildNodes(n, d_childNodes);
+        d_children.resize(d_childNodes.size());
       }
       else
       {
@@ -1495,47 +1488,21 @@ MatchGen::MatchGen(
   Trace("qcf-qregister-debug") << std::endl;
 }
 
-size_t MatchGen::getSize(TNode n, size_t limit)
+void MatchGen::getChildNodes(TNode n, std::vector<Node>& children)
 {
-  std::unordered_map<TNode, size_t> visited;
-  std::vector<TNode> visit{n};
-  while (!visit.empty())
+  TNode f = n.getKind() == Kind::NOT ? n[0] : n;
+  if (!expr::hasBoundVar(n) || !isHandledBoolConnective(f))
   {
-    TNode cur = visit.back();
-    auto [it, inserted] = visited.emplace(cur, 0);
-    if (!inserted && it->second > 0)
-    {
-      visit.pop_back();
-      continue;
-    }
-    // the children of the match generator for cur, see the constructor
-    TNode f = cur.getKind() == Kind::NOT ? cur[0] : cur;
-    std::vector<TNode> children;
-    if (expr::hasBoundVar(cur) && isHandledBoolConnective(f))
-    {
-      if (f.getKind() == Kind::FORALL)
-      {
-        children.push_back(f[1]);
-      }
-      else
-      {
-        children.insert(children.end(), f.begin(), f.end());
-      }
-    }
-    if (inserted && !children.empty())
-    {
-      visit.insert(visit.end(), children.begin(), children.end());
-      continue;
-    }
-    visit.pop_back();
-    size_t size = 1;
-    for (TNode c : children)
-    {
-      size = std::min(size + visited[c], limit + 1);
-    }
-    visited[cur] = size;
+    return;
   }
-  return visited[n];
+  if (f.getKind() == Kind::FORALL)
+  {
+    children.push_back(f[1]);
+  }
+  else
+  {
+    children.insert(children.end(), f.begin(), f.end());
+  }
 }
 
 void MatchGen::collectBoundVar(Node n,
@@ -1562,8 +1529,33 @@ void MatchGen::collectBoundVar(Node n,
   }
 }
 
-void MatchGen::determineVariableOrder(std::vector<size_t>& bvars)
+void MatchGen::determineVariableOrder()
 {
+  Assert(d_children_order.empty());
+  std::vector<size_t>& bvars = d_bvars;
+  size_t nchild = d_childNodes.size();
+  d_childBvars.resize(nchild);
+  // Notify that child i is processed next, which binds the variables in its
+  // subformulas.
+  auto processChild = [&](size_t i) {
+    d_childBvars[i] = bvars;
+    std::vector<Node> children;
+    getChildNodes(d_childNodes[i], children);
+    std::map<Node, bool> visited;
+    std::vector<int> cvars;
+    bool hasNested = false;
+    for (const Node& c : children)
+    {
+      collectBoundVar(c, cvars, visited, hasNested);
+    }
+    for (int v : cvars)
+    {
+      if (std::find(bvars.begin(), bvars.end(), v) == bvars.end())
+      {
+        bvars.push_back(v);
+      }
+    }
+  };
   Trace("qcf-qregister-debug") << "Determine variable order " << d_n
                                << ", #bvars = " << bvars.size() << std::endl;
   bool isComm = d_type == typ_formula
@@ -1578,12 +1570,11 @@ void MatchGen::determineVariableOrder(std::vector<size_t>& bvars)
     std::map<int, bool> has_nested;
     std::vector<bool> assigned;
     Trace("qcf-qregister-debug") << "Calculate bound variables..." << std::endl;
-    for (size_t i = 0, nchild = d_children.size(); i < nchild; i++)
+    for (size_t i = 0; i < nchild; i++)
     {
       std::map<Node, bool> visited;
       has_nested[i] = false;
-      collectBoundVar(
-          d_children[i]->getNode(), c_to_vars[i], visited, has_nested[i]);
+      collectBoundVar(d_childNodes[i], c_to_vars[i], visited, has_nested[i]);
       assigned.push_back(false);
       vb_count[i] = 0;
       vu_count[i] = 0;
@@ -1611,7 +1602,7 @@ void MatchGen::determineVariableOrder(std::vector<size_t>& bvars)
       int min_score0 = -1;
       int min_score = -1;
       int min_score_index = -1;
-      for (size_t i = 0, nchild = d_children.size(); i < nchild; i++)
+      for (size_t i = 0; i < nchild; i++)
       {
         if (!assigned[i])
         {
@@ -1639,9 +1630,8 @@ void MatchGen::determineVariableOrder(std::vector<size_t>& bvars)
           }
         }
       }
-      Trace("qcf-qregister-vo")
-          << "  " << d_children_order.size() + 1 << ": "
-          << d_children[min_score_index]->getNode() << " : ";
+      Trace("qcf-qregister-vo") << "  " << d_children_order.size() + 1 << ": "
+                                << d_childNodes[min_score_index] << " : ";
       Trace("qcf-qregister-vo")
           << vu_count[min_score_index] << " " << vb_count[min_score_index]
           << " " << has_nested[min_score_index] << std::endl;
@@ -1653,7 +1643,7 @@ void MatchGen::determineVariableOrder(std::vector<size_t>& bvars)
       d_children_order.push_back(min_score_index);
       assigned[min_score_index] = true;
       // determine order internal to children
-      d_children[min_score_index]->determineVariableOrder(bvars);
+      processChild(min_score_index);
       Trace("qcf-qregister-debug") << "...bind variables" << std::endl;
       // now, make it a bound variable
       if (vu_count[min_score_index] > 0)
@@ -1675,21 +1665,21 @@ void MatchGen::determineVariableOrder(std::vector<size_t>& bvars)
       }
       Trace("qcf-qregister-debug")
           << "...done assign child " << min_score_index << std::endl;
-    } while (d_children_order.size() != d_children.size());
+    } while (d_children_order.size() != nchild);
     Trace("qcf-qregister-debug")
         << "Done assign variable ordering for " << d_n << std::endl;
   }
   else
   {
-    for (size_t i = 0, nchild = d_children.size(); i < nchild; i++)
+    for (size_t i = 0; i < nchild; i++)
     {
       d_children_order.push_back(i);
-      d_children[i]->determineVariableOrder(bvars);
+      processChild(i);
       // now add to bvars
       std::map<Node, bool> visited;
       std::vector<int> cvars;
       bool has_nested = false;
-      collectBoundVar(d_children[i]->getNode(), cvars, visited, has_nested);
+      collectBoundVar(d_childNodes[i], cvars, visited, has_nested);
       for (unsigned j = 0; j < cvars.size(); j++)
       {
         if (std::find(bvars.begin(), bvars.end(), cvars[j]) == bvars.end())
@@ -1701,14 +1691,32 @@ void MatchGen::determineVariableOrder(std::vector<size_t>& bvars)
   }
 }
 
+MatchGen* MatchGen::getChild(size_t i)
+{
+  if (d_children_order.empty())
+  {
+    determineVariableOrder();
+  }
+  size_t index = d_children_order[i];
+  if (d_children[index] == nullptr)
+  {
+    d_children[index] = std::make_unique<MatchGen>(
+        d_env, d_parent, d_qi, d_childNodes[index], false, d_childBvars[index]);
+    // checked in QuantInfo::isHandledFormula
+    Assert(d_children[index]->isValid());
+  }
+  return d_children[index].get();
+}
+
 bool MatchGen::reset_round()
 {
   d_wasSet = false;
+  d_needsResetRound = false;
   for (std::unique_ptr<MatchGen>& mg : d_children)
   {
-    if (!mg->reset_round())
+    if (mg != nullptr)
     {
-      return false;
+      mg->d_needsResetRound = true;
     }
   }
   if (d_type == typ_ground)
@@ -1759,6 +1767,12 @@ bool MatchGen::reset_round()
 
 void MatchGen::reset(bool tgt)
 {
+  if (d_needsResetRound)
+  {
+    // If this fails, we are in conflict, which is checked by the caller of
+    // QuantInfo::getNextMatch.
+    reset_round();
+  }
   d_tgt = d_type_not ? !tgt : tgt;
   Trace("qcf-match") << "     Reset for : " << d_n << ", type : ";
   debugPrintType("qcf-match", d_type);
@@ -1956,7 +1970,7 @@ void MatchGen::reset(bool tgt)
   }
   else
   {
-    if (d_children.empty())
+    if (d_childNodes.empty())
     {
       // add dummy
       d_qn.push_back(nullptr);
@@ -2539,6 +2553,7 @@ void MatchGen::debugPrintType(CVC5_UNUSED const char* c, short typ)
 void MatchGen::setInvalid()
 {
   d_type = typ_invalid;
+  d_childNodes.clear();
   d_children.clear();
 }
 

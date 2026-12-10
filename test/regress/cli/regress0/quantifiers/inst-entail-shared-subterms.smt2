@@ -1,0 +1,11 @@
+; EXPECT: unsat
+(set-logic UF)
+(declare-sort U 0)
+(declare-fun f (U U) U)
+(declare-fun g (U) U)
+(declare-fun P (U) Bool)
+(declare-fun a () U)
+(assert (forall ((x U)) (! (let ((y0 (f x x))) (let ((y1 (f y0 y0))) (let ((y2 (f y1 y1))) (let ((y3 (f y2 y2))) (let ((y4 (f y3 y3))) (let ((y5 (f y4 y4))) (let ((y6 (f y5 y5))) (let ((y7 (f y6 y6))) (let ((y8 (f y7 y7))) (let ((y9 (f y8 y8))) (let ((y10 (f y9 y9))) (let ((y11 (f y10 y10))) (let ((y12 (f y11 y11))) (let ((y13 (f y12 y12))) (let ((y14 (f y13 y13))) (let ((y15 (f y14 y14))) (let ((y16 (f y15 y15))) (let ((y17 (f y16 y16))) (let ((y18 (f y17 y17))) (let ((y19 (f y18 y18))) (let ((y20 (f y19 y19))) (let ((y21 (f y20 y20))) (let ((y22 (f y21 y21))) (let ((y23 (f y22 y22))) (let ((y24 (f y23 y23))) (let ((y25 (f y24 y24))) (let ((y26 (f y25 y25))) (let ((y27 (f y26 y26))) (let ((y28 (f y27 y27))) (let ((y29 (f y28 y28))) (let ((y30 (f y29 y29))) (let ((y31 (f y30 y30))) (let ((y32 (f y31 y31))) (let ((y33 (f y32 y32))) (let ((y34 (f y33 y33))) (let ((y35 (f y34 y34))) (let ((y36 (f y35 y35))) (let ((y37 (f y36 y36))) (let ((y38 (f y37 y37))) (let ((y39 (f y38 y38))) (P y39))))))))))))))))))))))))))))))))))))))))) :pattern ((g x)))))
+(assert (= (g a) a))
+(assert (let ((y0 (f a a))) (let ((y1 (f y0 y0))) (let ((y2 (f y1 y1))) (let ((y3 (f y2 y2))) (let ((y4 (f y3 y3))) (let ((y5 (f y4 y4))) (let ((y6 (f y5 y5))) (let ((y7 (f y6 y6))) (let ((y8 (f y7 y7))) (let ((y9 (f y8 y8))) (let ((y10 (f y9 y9))) (let ((y11 (f y10 y10))) (let ((y12 (f y11 y11))) (let ((y13 (f y12 y12))) (let ((y14 (f y13 y13))) (let ((y15 (f y14 y14))) (let ((y16 (f y15 y15))) (let ((y17 (f y16 y16))) (let ((y18 (f y17 y17))) (let ((y19 (f y18 y18))) (let ((y20 (f y19 y19))) (let ((y21 (f y20 y20))) (let ((y22 (f y21 y21))) (let ((y23 (f y22 y22))) (let ((y24 (f y23 y23))) (let ((y25 (f y24 y24))) (let ((y26 (f y25 y25))) (let ((y27 (f y26 y26))) (let ((y28 (f y27 y27))) (let ((y29 (f y28 y28))) (let ((y30 (f y29 y29))) (let ((y31 (f y30 y30))) (let ((y32 (f y31 y31))) (let ((y33 (f y32 y32))) (let ((y34 (f y33 y33))) (let ((y35 (f y34 y34))) (let ((y36 (f y35 y35))) (let ((y37 (f y36 y36))) (let ((y38 (f y37 y37))) (let ((y39 (f y38 y38))) (not (P y39)))))))))))))))))))))))))))))))))))))))))))
+(check-sat)
