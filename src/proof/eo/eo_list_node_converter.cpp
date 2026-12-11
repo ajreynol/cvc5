@@ -95,8 +95,6 @@ Node EoListNodeConverter::postConvert(Node n)
     case Kind::BITVECTOR_XOR:
     case Kind::FINITE_FIELD_ADD:
     case Kind::FINITE_FIELD_MULT:
-    case Kind::OR:
-    case Kind::AND:
     case Kind::SEP_STAR:
     case Kind::ADD:
     case Kind::MULT:
@@ -107,6 +105,12 @@ Node EoListNodeConverter::postConvert(Node n)
     case Kind::REGEXP_INTER:
       // operators with a ground null terminator
       break;
+    case Kind::OR:
+    case Kind::AND:
+      // These are marked :right-assoc-non-singleton-nil in our signature, hence
+      // Eunoia already applies singleton elimination. Note that it is incorrect
+      // to apply it explicitly here, since it would be applied twice.
+      return n;
     default:
       // not an n-ary kind
       return n;

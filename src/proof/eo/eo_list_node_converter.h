@@ -26,15 +26,16 @@ namespace proof {
  *
  * This is used when printing RARE rules in Eunoia. For example, the RARE rule:
  *
- * (define-rule bool-or-false ((xs Bool :list) (ys Bool :list))
- *    (or xs false ys)
- *    (or xs ys))
+ * (define-rule re-union-none ((xs RegLan :list) (ys RegLan :list))
+ *    (re.union xs re.none ys)
+ *    (re.union xs ys))
  *
  * becomes the Eunoia rule:
  *
- * (declare-rule bool-or-false ((xs Bool :list) (ys Bool :list))
+ * (declare-rule re-union-none ((xs RegLan :list) (ys RegLan :list))
  *   :args (xs ys)
- *   :conclusion (= (or xs false ys)) ($singleton_elim (or xs ys)))
+ *   :conclusion (= (re.union xs re.none ys)
+ *                  ($singleton_elim (re.union xs ys)))
  * )
  *
  * Where note that $singleton_elim is defined in our CPC Eunoia signature:
@@ -50,16 +51,19 @@ namespace proof {
  *   )
  * )
  *
- * In the above rule, notice that $singleton_elim is applied to (or xs ys).
- * The reason is that (or xs ys) *may* become a singleton list when xs and ys
- * are instantiated. Say xs -> [A] and ys -> []. In RARE, the conclusion is
- *   (= (or A false) A)
+ * In the above rule, notice that $singleton_elim is applied to
+ * (re.union xs ys). The reason is that (re.union xs ys) *may* become a
+ * singleton list when xs and ys are instantiated. Say xs -> [A] and ys -> [].
+ * In RARE, the conclusion is
+ *   (= (re.union A re.none) A)
  * In Eunoia, the conclusion is:
- *   (= (or A false) (or A))
+ *   (= (re.union A re.none) (re.union A))
  *
  * The above transformation takes into account the difference in semantics.
  * More generally, we apply $singleton_elim to any subterm of the input
  * term that has fewer than 2 children that are not marked with :list.
+ * The exceptions are and/or, which are marked :right-assoc-non-singleton-nil
+ * in our signature, meaning that Eunoia already applies singleton elimination.
  *
  * We additionally convert terms that represent empty sets and sequences
  * in their internal cvc5+RARE representation. In particular,
