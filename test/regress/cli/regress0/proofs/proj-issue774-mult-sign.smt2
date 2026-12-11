@@ -1,6 +1,6 @@
-; COMMAND-LINE: --produce-proofs
-; EXPECT: (error "Cannot eliminate subtypes from an input assumption with --strict-assumptions. Use --no-strict-assumptions to allow this.")
-; EXIT: 1
+; Ethos does not support mixed integer and real arithmetic in reference files.
+; DISABLE-TESTER: cpc-reference
+; EXPECT: unsat
 ; DISABLE-TESTER: alethe
 (set-logic ALL)
 (declare-fun s () Real)

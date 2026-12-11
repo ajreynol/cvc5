@@ -1893,9 +1893,6 @@ set(regress_0_tests
   regress0/proofs/str-indexof-strip-const-prefix-macro.smt2
   regress0/proofs/str-indexof-strip-prefix-len.smt2
   regress0/proofs/str-leq-id.smt2
-  regress0/proofs/strict-assumptions.smt2
-  regress0/proofs/strict-assumptions-define-fun.smt2
-  regress0/proofs/strict-assumptions-disabled.smt2
   regress0/proofs/subtype-elim-1.smt2
   regress0/proofs/subtype-elim-2.smt2
   regress0/proofs/subtype-elim-rare-fail.smt2

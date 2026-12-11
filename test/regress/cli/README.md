@@ -200,5 +200,6 @@ The directive additionally accepts `cpc-reference`, which is not a tester itself
 This disables only the reference checking that the `cpc` tester does in safe
 builds. Ethos still checks the proof, but not that its assumptions are assertions
 of the benchmark. Use it for benchmarks with valid proofs whose input Ethos cannot
-parse as a reference file, e.g. because they use a name introduced by `:named`.
+parse as a reference file, e.g. because they use a name introduced by `:named` or
+mix integer and real arithmetic.
 Other testers, including `cpc-logos`, are not affected.
