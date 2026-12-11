@@ -3305,19 +3305,6 @@ enum ENUM(ProofRewriteRule)
   EVALUE(MACRO_ARRAYS_NORMALIZE_CONSTANT),
   /**
    * \verbatim embed:rst:leading-asterisk
-   * **Arrays -- Expansion of array range equality**
-   *
-   * .. math::
-   *
-   *   \mathit{eqrange}(a,b,i,j)=
-   *   \forall x.\> i \leq x \leq j \rightarrow
-   *   \mathit{select}(a,x)=\mathit{select}(b,x)
-   *
-   * \endverbatim
-   */
-  EVALUE(ARRAYS_EQ_RANGE_EXPAND),
-  /**
-   * \verbatim embed:rst:leading-asterisk
    * **Quantifiers -- Exists elimination**
    *
    * .. math::
@@ -3379,6 +3366,8 @@ enum ENUM(ProofRewriteRule)
    *   Q X_1.\> \ldots Q X_n.\> F = Q X_1 \ldots X_n.\> F
    *
    * where :math:`Q` is either :math:`\forall` or :math:`\exists` and :math:`X_1 \ldots X_n` are lists of variables.
+   * Instantiation attributes of the outermost quantified formula, if any, are
+   * dropped.
    *
    * \endverbatim
    */
@@ -4167,6 +4156,21 @@ enum ENUM(ProofRewriteRule)
    * \endverbatim
    */
   EVALUE(MACRO_STR_COMPONENT_CTN),
+  /**
+   * \verbatim embed:rst:leading-asterisk
+   * **Strings -- Macro string component non-contains**
+   *
+   * .. math::
+   *
+   *   \mathit{str.contains}(t, \mathit{str.++}(s_1, \ldots, s_n)) = \bot
+   *
+   * where :math:`s_i` is a constant of length greater than one and
+   * :math:`\mathit{str.contains}(t, s_i)` can be inferred to be :math:`\bot`
+   * for some :math:`1 \leq i \leq n`.
+   *
+   * \endverbatim
+   */
+  EVALUE(MACRO_STR_COMPONENT_NCTN),
   /**
    * \verbatim embed:rst:leading-asterisk
    * **Strings -- Macro string constant no contains concatenation**
@@ -5135,6 +5139,12 @@ enum ENUM(ProofRewriteRule)
   EVALUE(STR_CONTAINS_STRIP_FROM_INT_PRE),
   /** Auto-generated from RARE rule str-contains-strip-from-int-post */
   EVALUE(STR_CONTAINS_STRIP_FROM_INT_POST),
+  /** Auto-generated from RARE rule str-contains-strip-from-int-post-char */
+  EVALUE(STR_CONTAINS_STRIP_FROM_INT_POST_CHAR),
+  /** Auto-generated from RARE rule str-contains-strip-char-pre */
+  EVALUE(STR_CONTAINS_STRIP_CHAR_PRE),
+  /** Auto-generated from RARE rule str-contains-strip-char-post */
+  EVALUE(STR_CONTAINS_STRIP_CHAR_POST),
   /** Auto-generated from RARE rule str-contains-char */
   EVALUE(STR_CONTAINS_CHAR),
   /** Auto-generated from RARE rule str-at-elim */
@@ -5147,6 +5157,8 @@ enum ENUM(ProofRewriteRule)
   EVALUE(STR_REPLACE_PREFIX),
   /** Auto-generated from RARE rule str-replace-prefix-concat */
   EVALUE(STR_REPLACE_PREFIX_CONCAT),
+  /** Auto-generated from RARE rule str-replace-strip-char-pre */
+  EVALUE(STR_REPLACE_STRIP_CHAR_PRE),
   /** Auto-generated from RARE rule str-replace-no-contains */
   EVALUE(STR_REPLACE_NO_CONTAINS),
   /** Auto-generated from RARE rule str-replace-find-base */
@@ -5155,6 +5167,10 @@ enum ENUM(ProofRewriteRule)
   EVALUE(STR_REPLACE_FIND_FIRST_CONCAT),
   /** Auto-generated from RARE rule str-replace-empty */
   EVALUE(STR_REPLACE_EMPTY),
+  /** Auto-generated from RARE rule str-replace-substr-idx */
+  EVALUE(STR_REPLACE_SUBSTR_IDX),
+  /** Auto-generated from RARE rule str-replace-substr-idx-single */
+  EVALUE(STR_REPLACE_SUBSTR_IDX_SINGLE),
   /** Auto-generated from RARE rule str-replace-one-pre */
   EVALUE(STR_REPLACE_ONE_PRE),
   /** Auto-generated from RARE rule str-replace-find-pre */
@@ -5211,6 +5227,10 @@ enum ENUM(ProofRewriteRule)
   EVALUE(STR_INDEXOF_FIND_EMP),
   /** Auto-generated from RARE rule str-indexof-eq-irr */
   EVALUE(STR_INDEXOF_EQ_IRR),
+  /** Auto-generated from RARE rule str-indexof-re-oob */
+  EVALUE(STR_INDEXOF_RE_OOB),
+  /** Auto-generated from RARE rule str-indexof-re-oob2 */
+  EVALUE(STR_INDEXOF_RE_OOB2),
   /** Auto-generated from RARE rule str-indexof-re-none */
   EVALUE(STR_INDEXOF_RE_NONE),
   /** Auto-generated from RARE rule str-indexof-re-emp-re */

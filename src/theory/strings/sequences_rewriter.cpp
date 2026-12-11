@@ -97,6 +97,10 @@ SequencesRewriter::SequencesRewriter(NodeManager* nm,
                            TheoryRewriteCtx::POST_DSL);
   registerProofRewriteRule(ProofRewriteRule::MACRO_STR_COMPONENT_CTN,
                            TheoryRewriteCtx::POST_DSL);
+  // MACRO_STR_COMPONENT_NCTN is used during subcalls, since it may be used to
+  // prove conditions of RARE rules, e.g. for str-eq-ctn-full-false1.
+  registerProofRewriteRule(ProofRewriteRule::MACRO_STR_COMPONENT_NCTN,
+                           TheoryRewriteCtx::DSL_SUBCALL);
   registerProofRewriteRule(ProofRewriteRule::SEQ_EVAL_OP,
                            TheoryRewriteCtx::DSL_SUBCALL);
   // make back pointer to this (for rewriting contains)
@@ -208,6 +212,8 @@ Node SequencesRewriter::rewriteViaRule(ProofRewriteRule id, const Node& n)
     break;
     case ProofRewriteRule::MACRO_STR_IN_RE_INCLUSION:
       return rewriteViaMacroStrInReInclusion(n);
+    case ProofRewriteRule::MACRO_STR_COMPONENT_NCTN:
+      return rewriteViaMacroStrComponentNctn(n);
     case ProofRewriteRule::MACRO_STR_SPLIT_CTN:
       return rewriteViaMacroStrSplitCtn(n);
     case ProofRewriteRule::MACRO_STR_STRIP_ENDPOINTS:
@@ -1572,6 +1578,36 @@ Node SequencesRewriter::rewriteViaMacroSubstrStripSymLength(const Node& node,
   std::vector<Node> ch1;
   std::vector<Node> ch2;
   return sent.rewriteViaMacroSubstrStripSymLength(node, rule, ch1, ch2);
+}
+
+Node SequencesRewriter::rewriteViaMacroStrComponentNctn(const Node& n)
+{
+  if (n.getKind() != Kind::STRING_CONTAINS)
+  {
+    return Node::null();
+  }
+  std::vector<Node> nc2;
+  utils::getConcat(n[1], nc2);
+  if (nc2.size() <= 1)
+  {
+    return Node::null();
+  }
+  for (const Node& c : nc2)
+  {
+    // Other components are handled by the RARE rule
+    // str-contains-concat-find-contra, which cannot match a constant of length
+    // greater than one, since RARE matching splits constants into characters.
+    if (!c.isConst() || Word::getLength(c) <= 1)
+    {
+      continue;
+    }
+    Node ctnConst = d_stringsEntail.checkContains(n[0], c);
+    if (!ctnConst.isNull() && !ctnConst.getConst<bool>())
+    {
+      return nodeManager()->mkConst(false);
+    }
+  }
+  return Node::null();
 }
 
 Node SequencesRewriter::rewriteViaMacroStrInReInclusion(const Node& n)
@@ -3050,14 +3086,18 @@ Node SequencesRewriter::rewriteContains(Node node)
       {
         std::vector<Node> nc1;
         utils::getConcat(node[0], nc1);
-        NodeBuilder nb(nodeManager(), Kind::OR);
-        for (const Node& ncc : nc1)
-        {
-          nb << nm->mkNode(Kind::STRING_CONTAINS, ncc, node[1]);
-        }
-        Node ret = nb.constructNode();
-        // str.contains( x ++ y, "A" ) --->
-        //   str.contains( x, "A" ) OR str.contains( y, "A" )
+        Node first = nc1[0];
+        nc1.erase(nc1.begin());
+        Node rest = utils::mkConcat(nc1, node[0].getType());
+        Node ret =
+            nm->mkNode(Kind::OR,
+                       {nm->mkNode(Kind::STRING_CONTAINS, first, node[1]),
+                        nm->mkNode(Kind::STRING_CONTAINS, rest, node[1])});
+        // str.contains( x ++ y ++ ... ++ z, "A" ) --->
+        //   str.contains( x, "A" ) OR str.contains( y ++ ... ++ z, "A" )
+        // We split off one component at a time, where the remainder is
+        // rewritten further. This matches the RARE rule
+        // str-contains-split-char.
         // Remember the rewrite, we might find a better rule in following.
         maybeRew = ret;
         maybeRule = Rewrite::CTN_CONCAT_CHAR;
@@ -3672,11 +3712,15 @@ Node SequencesRewriter::rewriteReplace(Node node)
     // Check len(t) + j > len(x) + 1
     if (d_arithEntail.check(maxLen1, len0_1, true))
     {
+      // if there are no other components, we omit the length of the empty
+      // string
+      Node newLen =
+          children1.empty()
+              ? len0_1
+              : nm->mkNode(
+                    Kind::ADD, len0, one, nm->mkNode(Kind::NEG, partLen1));
       children1.push_back(nm->mkNode(
-          Kind::STRING_SUBSTR,
-          lastChild1[0],
-          lastChild1[1],
-          nm->mkNode(Kind::ADD, len0, one, nm->mkNode(Kind::NEG, partLen1))));
+          Kind::STRING_SUBSTR, lastChild1[0], lastChild1[1], newLen));
       Node res = nm->mkNode(Kind::STRING_REPLACE,
                             node[0],
                             utils::mkConcat(children1, stype),

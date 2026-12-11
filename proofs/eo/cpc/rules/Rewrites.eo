@@ -2391,6 +2391,24 @@
   :conclusion (= (str.contains (str.++ xs1 x1 (str.from_int n1)) s1) (str.contains (eo::list_singleton_elim str.++ (str.++ xs1 x1)) s1))
 )
 
+(declare-rule str-contains-strip-from-int-post-char ((xs1 String :list) (x1 String) (n1 Int) (ys1 String :list) (y1 String))
+  :premises ((= (str.len y1) 1) (= (str.is_digit y1) false))
+  :args (xs1 x1 n1 ys1 y1)
+  :conclusion (= (str.contains (str.++ xs1 x1 (str.from_int n1)) (str.++ ys1 y1)) (str.contains (eo::list_singleton_elim str.++ (str.++ xs1 x1)) (eo::list_singleton_elim str.++ (str.++ ys1 y1))))
+)
+
+(declare-rule str-contains-strip-char-pre ((@T0 Type) (@T1 Type) (@T2 Type) (@T3 Type) (c1 (Seq @T0)) (t1 (Seq @T1)) (ts1 (Seq @T2) :list) (s1 (Seq @T3)))
+  :premises ((= (seq.len c1) 1) (= (seq.prefixof s1 (seq.++ c1 t1 ts1)) false))
+  :args (c1 t1 ts1 s1)
+  :conclusion (= (seq.contains (seq.++ c1 t1 ts1) s1) (seq.contains (eo::list_singleton_elim str.++ (seq.++ t1 ts1)) s1))
+)
+
+(declare-rule str-contains-strip-char-post ((t1 String) (c1 String) (s1 String))
+  :premises ((= (str.len c1) 1) (= (str.suffixof s1 (str.++ t1 c1)) false))
+  :args (t1 c1 s1)
+  :conclusion (= (str.contains (str.++ t1 c1) s1) (str.contains t1 s1))
+)
+
 (declare-rule str-contains-char
   ((@T0 Type) (@T1 Type) (x1 (Seq @T0)) (y1 (Seq @T1)))
   :premises ((= (seq.len x1) 1))
@@ -2430,6 +2448,12 @@
   :conclusion
     (= (seq.replace (seq.++ t1 ts1 rs1) (seq.++ t1 ts1) s1)
       (eo::list_singleton_elim str.++ (seq.++ s1 rs1)))
+)
+
+(declare-rule str-replace-strip-char-pre ((@T0 Type) (@T1 Type) (@T2 Type) (@T3 Type) (@T4 Type) (c1 (Seq @T0)) (t1 (Seq @T1)) (ts1 (Seq @T2) :list) (s1 (Seq @T3)) (r1 (Seq @T4)))
+  :premises ((= (seq.len c1) 1) (= (seq.prefixof s1 (seq.++ c1 t1 ts1)) false))
+  :args (c1 t1 ts1 s1 r1)
+  :conclusion (= (seq.replace (seq.++ c1 t1 ts1) s1 r1) (seq.++ c1 (seq.replace (eo::list_singleton_elim str.++ (seq.++ t1 ts1)) s1 r1)))
 )
 
 (declare-rule str-replace-no-contains
@@ -2474,6 +2498,36 @@
   :premises ((= (seq.len r1) 0))
   :args (t1 s1 r1)
   :conclusion (= (seq.replace t1 r1 s1) (seq.++ s1 t1))
+)
+
+(declare-rule str-replace-substr-idx
+  ((@T0 Type) (@T1 Type) (@T2 Type) (@T3 Type) (@T4 Type) (x1 (Seq @T0))
+    (t1 (Seq @T1)) (ts1 (Seq @T2) :list) (y1 (Seq @T3)) (i1 Int) (j1 Int)
+    (z1 (Seq @T4)))
+  :premises ((=
+    (> (+ (seq.len (seq.++ t1 t1 ts1)) j1) (+ (seq.len x1) 1 (seq.len t1)))
+    true))
+  :args (x1 t1 ts1 y1 i1 j1 z1)
+  :conclusion
+    (=
+      (seq.replace x1 (seq.++ t1 ts1 (seq.extract y1 i1 j1)) z1)
+      (seq.replace x1
+        (seq.++ t1 ts1
+          (seq.extract y1 i1
+            (+ (seq.len x1) 1
+              (- (seq.len (eo::list_singleton_elim str.++ (seq.++ t1 ts1)))))))
+        z1))
+)
+
+(declare-rule str-replace-substr-idx-single
+  ((@T0 Type) (@T1 Type) (@T2 Type) (x1 (Seq @T0)) (y1 (Seq @T1)) (i1 Int)
+    (j1 Int) (z1 (Seq @T2)))
+  :premises ((= (> j1 (+ (seq.len x1) 1)) true))
+  :args (x1 y1 i1 j1 z1)
+  :conclusion
+    (=
+      (seq.replace x1 (seq.extract y1 i1 j1) z1)
+      (seq.replace x1 (seq.extract y1 i1 (+ (seq.len x1) 1)) z1))
 )
 
 (declare-rule str-replace-one-pre
@@ -2710,6 +2764,18 @@
       (= (seq.extract t1 n1 (seq.len t1)) (seq.extract r1 n1 (seq.len r1))))
   :args (t1 s1 r1 n1)
   :conclusion (= (= (seq.indexof t1 s1 n1) (seq.indexof r1 s1 n1)) true)
+)
+
+(declare-rule str-indexof-re-oob ((t1 String) (r1 RegLan) (n1 Int))
+  :premises ((= (> n1 (str.len t1)) true))
+  :args (t1 r1 n1)
+  :conclusion (= (str.indexof_re t1 r1 n1) -1)
+)
+
+(declare-rule str-indexof-re-oob2 ((t1 String) (r1 RegLan) (n1 Int))
+  :premises ((= (> 0 n1) true))
+  :args (t1 r1 n1)
+  :conclusion (= (str.indexof_re t1 r1 n1) -1)
 )
 
 (declare-rule str-indexof-re-none ((t1 String) (n1 Int))
