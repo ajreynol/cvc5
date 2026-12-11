@@ -190,3 +190,15 @@ cvc5 to check generated proofs internally, also disables testers that check the
 printed versions of those proofs (e.g., `cpc` and `cpc-logos`). Disabling
 `cpc` also disables `cpc-logos`, since both check the CPC proof format. Disabling
 `cpc-logos` alone leaves `cpc` enabled.
+
+The directive additionally accepts `cpc-reference`, which is not a tester itself:
+
+```
+; DISABLE-TESTER: cpc-reference
+```
+
+This disables only the reference checking that the `cpc` tester does in safe
+builds. Ethos still checks the proof, but not that its assumptions are assertions
+of the benchmark. Use it for benchmarks with valid proofs whose input Ethos cannot
+parse as a reference file, e.g. because they use a name introduced by `:named`.
+Other testers, including `cpc-logos`, are not affected.

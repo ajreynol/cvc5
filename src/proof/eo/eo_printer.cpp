@@ -1340,14 +1340,17 @@ void EoPrinter::getArgsFromProofRule(const ProofNode* pn,
           {
             wargs.push_back(d_tproc.convert(wc));
           }
-          if (wargs.size() == 1 && (w.first == Kind::AND || w.first == Kind::OR))
+          if (wargs.size() == 1
+              && (w.first == Kind::AND || w.first == Kind::OR))
           {
             // and/or collapse singleton applications in Eunoia, hence we
             // print the singleton list explicitly as (_ and x true).
             wargs.push_back(nodeManager()->mkConst(w.first == Kind::AND));
-            std::stringstream ss;
-            ss << "_ " << printer::smt2::Smt2Printer::smtKindString(w.first);
-            args.push_back(d_tproc.mkInternalApp(ss.str(), wargs, d_absType));
+            std::stringstream opName;
+            opName << "_ "
+                   << printer::smt2::Smt2Printer::smtKindString(w.first);
+            args.push_back(
+                d_tproc.mkInternalApp(opName.str(), wargs, d_absType));
             continue;
           }
           args.push_back(d_tproc.mkInternalApp(

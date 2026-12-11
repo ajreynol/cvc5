@@ -410,7 +410,9 @@ class CpcTester(CpcTesterBase):
             # excludes most of the inputs that ethos cannot faithfully parse.
             # Incremental benchmarks use ordinary proof checking because ethos
             # does not support reference assertion scopes (push/pop).
+            # Benchmarks can opt out with "DISABLE-TESTER: cpc-reference".
             reference = (benchmark_info.safe_mode
+                         and benchmark_info.cpc_reference
                          and not self.is_incremental(benchmark_info))
             normalize_num = reference and self.uses_real_only_logic(benchmark_info)
             cvc5_args = [
@@ -728,6 +730,7 @@ BenchmarkInfo = collections.namedtuple(
         "command_line_args",
         "compare_outputs",
         "safe_mode",
+        "cpc_reference",
     ],
 )
 
@@ -739,6 +742,9 @@ EXIT = "EXIT:"
 COMMAND_LINE = "COMMAND-LINE:"
 REQUIRES = "REQUIRES:"
 DISABLE_TESTER = "DISABLE-TESTER:"
+# Not a tester itself. Disabling it makes the cpc tester check proofs without
+# referencing the original benchmark.
+CPC_REFERENCE = "cpc-reference"
 
 EXIT_OK = 0
 EXIT_FAILURE = 1
@@ -1106,6 +1112,7 @@ def run_regression(
     expected_exit_status = None
     command_lines = []
     requires = []
+    cpc_reference = True
     for line in benchmark_lines:
         # Skip lines that do not start with a comment character.
         if line[0] != comment_char:
@@ -1128,6 +1135,9 @@ def run_regression(
             requires.append(line[len(REQUIRES) :].strip())
         elif line.startswith(DISABLE_TESTER):
             disable_tester = line[len(DISABLE_TESTER) :].strip()
+            if disable_tester == CPC_REFERENCE:
+                cpc_reference = False
+                continue
             if disable_tester not in g_testers:
                 print("Unknown tester: {}".format(disable_tester))
                 return EXIT_FAILURE
@@ -1217,6 +1227,7 @@ def run_regression(
             command_line_args=all_args,
             compare_outputs=True,
             safe_mode=("safe-mode" in cvc5_features),
+            cpc_reference=cpc_reference,
         )
         for tester_name, tester in g_testers.items():
             if tester_name in testers and tester.applies(benchmark_info):
