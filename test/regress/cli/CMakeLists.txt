@@ -102,6 +102,7 @@ set(regress_0_tests
   regress0/arith/miplib.cvc.smt2
   regress0/arith/miplib2.cvc.smt2
   regress0/arith/miplib4.cvc.smt2
+  regress0/arith/miplib-trick-frac.smt2
   regress0/arith/miplibtrick.smtv1.smt2
   regress0/arith/mod-neg-rewrite.smt2
   regress0/arith/mod-simp.smt2
@@ -751,6 +752,8 @@ set(regress_0_tests
   regress0/bv/reset-assertions-assert-input.smt2
   regress0/bv/sizecheck.cvc.smt2
   regress0/bv/smtcompbug.smtv1.smt2
+  regress0/bv/static-learn-pow2-opt.smt2
+  regress0/bv/static-learn-pow2-proof.smt2
   regress0/bv/test-bv_intro_pow2.smt2
   regress0/bv/ubv-to-int-range.smt2
   regress0/bv/unsound1-reduced.smt2
@@ -1140,6 +1143,7 @@ set(regress_0_tests
   regress0/ho/declare-fun-variants.smt2
   regress0/ho/def-fun-flatten.smt2
   regress0/ho/define-fun-unapplied-non-ho.smt2
+  regress0/ho/define-fun-unapplied-non-ho-assume.smt2
   regress0/ho/ext-finite-unsat.smt2
   regress0/ho/ext-ho-nested-lambda-model.smt2
   regress0/ho/ext-ho.smt2
@@ -1468,6 +1472,7 @@ set(regress_0_tests
   regress0/options/help.smt2
   regress0/options/interactive-mode.smt2
   regress0/options/named_muted.smt2
+  regress0/options/safe-ackermann-usort.smt2
   regress0/options/safe-bool-to-bv.smt2
   regress0/options/safe-bv-to-bool.smt2
   regress0/options/safe-declare-pool.smt2
@@ -1478,6 +1483,9 @@ set(regress_0_tests
   regress0/options/safe-options3.smt2
   regress0/options/safe-opts-warn.smt2
   regress0/options/safe-options-fatal.smt2
+  regress0/options/safe-rcons-limit.smt2
+  regress0/options/safe-set-complement.smt2
+  regress0/options/safe-tuple-project.smt2
   regress0/options/set-after-init.smt2
   regress0/options/set-and-get-options.smt2
   regress0/options/stable-declare-pool.smt2
@@ -2109,7 +2117,9 @@ set(regress_0_tests
   regress0/quantifiers/nested-inf.smt2
   regress0/quantifiers/partial-trigger.smt2
   regress0/quantifiers/pre-skolem-pattern.smt2
+  regress0/quantifiers/prenex-attr-qid.smt2
   regress0/quantifiers/prenex-shared-subterms.smt2
+  regress0/quantifiers/prenex-user-unused-var.smt2
   regress0/quantifiers/proj-issue152-2-non-std-nterm-ext-rew.smt2
   regress0/quantifiers/proj-issue283-abs-exists.smt2
   regress0/quantifiers/proj-issue283-abs.smt2
@@ -2490,6 +2500,7 @@ set(regress_0_tests
   regress0/strings/complement-simple.smt2
   regress0/strings/cprop-splice.smt2
   regress0/strings/ctn-concat-char-proof.smt2
+  regress0/strings/ctn-concat-com-non-ctn-proof.smt2
   regress0/strings/ctn-decompose-3-sym.smt2
   regress0/strings/ctn-decompose-3-sym-nf.smt2
   regress0/strings/ctn-repl-to-ctn.smt2
@@ -2520,6 +2531,7 @@ set(regress_0_tests
   regress0/strings/digit-mem-dsl-rew.smt2
   regress0/strings/distinct-witness-id.smt2
   regress0/strings/eager-red-str-to-int.smt2
+  regress0/strings/eq-nctn-word-proof.smt2
   regress0/strings/escchar_25.smt2
   regress0/strings/escchar.smt2
   regress0/strings/eval-leading-zeroes.smt2
@@ -2710,7 +2722,10 @@ set(regress_0_tests
   regress0/strings/strings-charat.cvc.smt2
   regress0/strings/strings-ext.smt2
   regress0/strings/strings-native-simple.cvc.smt2
+  regress0/strings/strip-endpoint-from-int-proof.smt2
   regress0/strings/strip-endpoint-itos.smt2
+  regress0/strings/strip-endpoint-overlap-proof.smt2
+  regress0/strings/strip-endpoint-replace-multi-proof.smt2
   regress0/strings/sub-matching-unsat-24.smt2
   regress0/strings/substr-rewrites.smt2
   regress0/strings/to-lower-idem.smt2
@@ -2770,6 +2785,8 @@ set(regress_0_tests
   regress0/sygus/no-logic.sy
   regress0/sygus/no-syntax-test-bool.sy
   regress0/sygus/no-syntax-test.sy
+  regress0/sygus/nonproductive-grammar-abduct.smt2
+  regress0/sygus/nonproductive-grammar.sy
   regress0/sygus/parse-bv-let.sy
   regress0/sygus/pbe-pred-contra.sy
   regress0/sygus/pLTL-sygus-syntax-err.sy
@@ -2778,6 +2795,7 @@ set(regress_0_tests
   regress0/sygus/print-enumerator.sy
   regress0/sygus/print-grammar.sy
   regress0/sygus/print-sygus-gterm.sy
+  regress0/sygus/productive-shared-nt-dag.sy
   regress0/sygus/proj-issue464-rr-option.smt2
   regress0/sygus/real-si-all.sy
   regress0/sygus/setFeature.sy
@@ -4775,6 +4793,8 @@ set(regress_4_tests
   regress4/C880mul.miter.shuffled-as.sat03-348.smtv1.smt2
   regress4/fischer3-mutex-16.smtv1.smt2
   regress4/instance_1151.smtv1.smt2
+  regress4/miplib-pp08a-3000.smt2
+  regress4/miplib-pp08a-3000.smtv1.smt2
   regress4/NEQ016_size5.smtv1.smt2
   regress4/siegel-nl-bases.smt2
   regress4/swap_t1_pp_nf_ai_00010_004.cvc.smt2
@@ -4968,9 +4988,6 @@ set(regression_disabled_tests
   regress4/issue2429.smt2
   regress4/pp-regfile.smtv1.smt2
   regress4/sets-card-neg-mem-union-2.smt2
-  # leads to subtyping issues with miplib preprocessing pass
-  regress4/miplib-pp08a-3000.smt2
-  regress4/miplib-pp08a-3000.smtv1.smt2
 )
 
 #-----------------------------------------------------------------------------#
