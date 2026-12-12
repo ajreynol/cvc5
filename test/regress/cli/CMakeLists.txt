@@ -71,6 +71,7 @@ set(regress_0_tests
   regress0/arith/integers/issue6146-stale-vars.smt2
   regress0/arith/issue12058.smt2
   regress0/arith/issue12754-div-zero-intreal.smt2
+  regress0/arith/issue13274-real-as-int-incremental.smt2
   regress0/arith/issue1399.smt2
   regress0/arith/issue3412.smt2
   regress0/arith/issue3413.smt2
@@ -848,6 +849,10 @@ set(regress_0_tests
   regress0/datatypes/issue12930-update-quoted-sel.smt2
   regress0/datatypes/issue13118-param-card-arrays.smt2
   regress0/datatypes/issue13118-param-card-unc-simp.smt2
+  regress0/datatypes/issue13117-share-sel-wrong-cons.smt2
+  regress0/datatypes/issue13326-dt-binary-split-diseq.smt2
+  regress0/datatypes/issue13326-dt-binary-split-sel.smt2
+  regress0/datatypes/issue13326-dt-binary-split.smt2
   regress0/datatypes/issue12572-nullable-lift-no-arguments.smt2
   regress0/datatypes/jsat-2.6.smt2
   regress0/datatypes/list-bool.smt2
@@ -1173,6 +1178,7 @@ set(regress_0_tests
   regress0/ho/issue12703-lambda-dup-binder-eta.smt2
   regress0/ho/issue12703-lambda-dup-binder.smt2
   regress0/ho/issue-ho-elim-fmf-bad-model.smt2
+  regress0/ho/issue13282-par-dt-lambda-lift.smt2
   regress0/ho/issue13286-ho-apply-relevant-domain.smt2
   regress0/ho/issue13298-model-ext-inconsistent.smt2
   regress0/ho/issue4434-const-preserve.smt2
@@ -1801,6 +1807,7 @@ set(regress_0_tests
   regress0/proofs/issue13126-pop-factoring-assume.smt2
   regress0/proofs/issue13272-define-fun-quant-check-proof.smt2
   regress0/proofs/issue13273-pop-check-proof-in-place.smt2
+  regress0/proofs/issue13336-arith-cm-symm-cyclic.smt2
   regress0/proofs/issue13068-proof-log-lemma-order.smt2
   regress0/proofs/issue13091-incremental-scoped-assump.smt2
   regress0/proofs/issue8983-trust-subs.smt2
@@ -1957,6 +1964,9 @@ set(regress_0_tests
   regress0/push-pop/units.cvc.smt2
   regress0/quantifiers/agg-rew-test-cf.smt2
   regress0/quantifiers/agg-rew-test.smt2
+  regress0/quantifiers/alpha-eq-proof-and-or-eq.smt2
+  regress0/quantifiers/alpha-eq-proof-comm.smt2
+  regress0/quantifiers/alpha-eq-proof-eq-symm-crash.smt2
   regress0/quantifiers/alpha-eq-var-reorder.smt2
   regress0/quantifiers/ari056.smt2
   regress0/quantifiers/ari-syqi.smt2
@@ -2243,6 +2253,7 @@ set(regress_0_tests
   regress0/sep/dup-nemp.smt2
   regress0/sep/issue10213-empty-model.smt2
   regress0/sep/issue12870-emp-cache-polarity.smt2
+  regress0/sep/issue12871-learned-rewrite-sep.smt2
   regress0/sep/issue12915-bv-to-int-sep-nil.smt2
   regress0/sep/issue12917-wand-star-consequent.smt2
   regress0/sep/issue12916-wand-not-emp-no-pto.smt2
@@ -2768,6 +2779,9 @@ set(regress_0_tests
   regress0/sygus/interpolant-gn.smt2
   regress0/sygus/inv-different-var-order.sy
   regress0/sygus/issue12445-any-const-sort.sy
+  regress0/sygus/issue12407-verify-cegqi-bv.sy
+  regress0/sygus/issue12407-verify-cegqi-bv-2.sy
+  regress0/sygus/issue13117-share-sel-user-dt.sy
   regress0/sygus/issue10708-usort.sy
   regress0/sygus/issue3356-syg-inf-usort.smt2
   regress0/sygus/issue3624.sy

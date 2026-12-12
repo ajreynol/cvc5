@@ -1,25 +1,25 @@
 # PR plan: `--eager-e-matching` to cvc5 main
 
-Branch `eagerInst-z3-3`, measured against `cvcm/main` @ `322d384ad4`
-(2026-12-11, just after C2 was merged).
+Branch `eagerInst-z3-3`, measured against `cvcm/main` @ `faf0d3b3a9`
+(2026-12-11, just after C3 was merged).
 Target: **at most ~800 changed lines per PR**, counting comments. What
-remains after #13130, #13156, C1 and C2:
+remains after #13130, #13156, C1, C2 and C3:
 
 | Area | Lines |
 |---|---|
-| The core, `src/theory/quantifiers/eager/` (26 files + README) | ~11.7k |
+| The core, `src/theory/quantifiers/eager/` (24 files + README) | ~10.9k |
 | Wiring: options, `set_defaults`, prop engine policy, module creation, CMake, the `notifyMasterMerge` hook (again) | ~145 |
 | Regressions, `regress0/quantifiers/eager/` (37 files + CMake) | ~620 |
 
-That is **20 PRs**: 18 for the core (C3–C19 and H1–H3, without C7 and C16,
+That is **19 PRs**: 17 for the core (C4–C19 and H1–H3, without C7 and C16,
 which were folded into others), and W1–W2, which wire it in and test it. The
 connections still dangling are covered by temporary stubs (see D1). Each PR
 builds, links and passes CI on its own. Until W1 lands, no module is created,
 so everything before it is dead code; the "dangling" connections are
 functions whose implementation has not landed yet.
 
-**Next: C3** (`enode.{h,cpp}`). It needs nothing beyond what is in main: no
-stubs, no other headers.
+**Next: C4** (`cg_table.{h,cpp}`, `fingerprints.{h,cpp}`, `egraph.h`). It
+needs nothing beyond what is in main and its own files: no stubs.
 
 ---
 
@@ -45,8 +45,19 @@ stubs, no other headers.
     body is `false` are proven as `(=> q false)`; steps without a proof
     generator have a `TrustId`;
   - new unit tests, `test/unit/theory/theory_quantifiers_eager_white.cpp`.
+- [x] C3: #13332 (merged 2026-12-11, `faf0d3b3a9`), 1041 lines, 213 of them
+      unit tests. Changed in review, brought to the branch by the merge of
+      main:
+  - `ENode::mk` pushes a trail object that destroys the enode when its scope
+    is popped, and `ENode::destroy` is private. So `EGraph::undoMkENode` no
+    longer destroys the enode itself: it is destroyed right after, by the
+    trail object pushed just before `d_mkENodeTrail`;
+  - `ApproxSet(uint32_t)` is `explicit`;
+  - `isTrueEq` is false for an equality whose arguments are suppressed;
+  - unit tests for construction and destruction, congruence, temporary
+    enodes and label hashes.
 
-The files of C1 and C2 are identical on the branch and in main.
+The files of C1, C2 and C3 are identical on the branch and in main.
 
 ## Loose ends
 
@@ -177,8 +188,8 @@ C16 (now H2) and C20 (now in C19 and W1) are gone.
 |---|---|---|---|
 | C1 (merged, #13163) | `trail.h`, `statistics.h`, `bool_var_data.h`, `clause.h`, `watch_list.{h,cpp}`; CMake entries; `licenses/z3-LICENSE`, `COPYING` | 810 | util/trail.h, smt_statistics.h, smt_bool_var_data.h, smt_clause.h, watch_list.* |
 | C2 (merged, #13323) | `quantifier_normalizer.{h,cpp}`, `BoundVarId::EAGER_QUANT_VAR`; `lemma_proof_generator.{h,cpp}`, `InferenceId::QUANTIFIERS_INST_EAGER_E_MATCHING` (which it uses); unit tests | 875 | (original cvc5) |
-| **C3 (next)** | `enode.{h,cpp}` | 785 | smt_enode.* |
-| C4 | `cg_table.{h,cpp}`, `fingerprints.{h,cpp}`, `egraph.h` | 760 | smt_cg_table.*, fingerprints.*, smt_context.h (E-graph part) |
+| C3 (merged, #13332) | `enode.{h,cpp}`; unit tests | 1041 | smt_enode.* |
+| **C4 (next)** | `cg_table.{h,cpp}`, `fingerprints.{h,cpp}`, `egraph.h` | 760 | smt_cg_table.*, fingerprints.*, smt_context.h (E-graph part) |
 | H1 | `relevancy.h`, `prop_core.h` | 700 | smt_relevancy.h, smt_context.h |
 | C5 | `relevancy.cpp`; `pending.cpp` with its first stubs; `checker.h`, `qi_queue.h` | 650 | smt_relevancy.cpp, smt_checker.h, qi_queue.h |
 | H2 | `mam.h`, `quantifier_manager.h`, `smt_context.h` | 745 | mam.h, smt_quantifier.h, smt_context.h |
@@ -217,8 +228,8 @@ Notes on the splits:
   logs. If needed, open with `[[maybe_unused]]` and remove it in C15.
 - **The regular option `--eager-e-matching`** waits for W1, so no
   user-visible option does nothing in the meantime.
-- **Unit tests** are not counted in the table. C3 and C4 are close to the cap
-  without any; C2 was merged at 875 lines with its tests.
+- **Unit tests** are not counted in the table. C4 is close to the cap
+  without any; C2 and C3 were merged at 875 and 1041 lines with their tests.
 
 ## W1: `--eager-e-matching`, wired in (~540 lines)
 
@@ -260,8 +271,8 @@ With W1 they would be ~900 lines. Merge the two if the reviewers do not mind.
   them. That is the cost of small PRs. To reduce it, run the full eager testing
   (below) on the branch at every rebase, and keep the time between C1 and W1
   short. C2 added a unit test file, `theory_quantifiers_eager_white.cpp`;
-  extend it where a component can be tested alone: `ENode` (C3), `CgTable` and
-  `FingerprintSet` (C4), `EGraph` (C8).
+  extend it where a component can be tested alone: `ENode` (C3, done),
+  `CgTable` and `FingerprintSet` (C4), `EGraph` (C8).
 - **Changes made in review** come back to the branch by merging main, as for
   C1 and C2. After each merge, check that the files landed so far are
   identical: `git diff cvcm/main HEAD -- src/theory/quantifiers/eager` should

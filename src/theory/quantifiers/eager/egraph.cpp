@@ -566,7 +566,8 @@ void EGraph::undoMkENode()
     Assert(d_decl2ENodes[declId].back() == e);
     d_decl2ENodes[declId].pop_back();
   }
-  e->destroy();
+  // e itself is destroyed next, by the trail object that ENode::mk pushed
+  // just before d_mkENodeTrail.
   d_eInternalizedStack.pop_back();
 }
 
