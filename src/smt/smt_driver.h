@@ -21,7 +21,6 @@
 #include "preprocessing/assertion_pipeline.h"
 #include "smt/assertions.h"
 #include "smt/env_obj.h"
-#include "smt/illegal_checker.h"
 #include "smt/model_verifier.h"
 #include "util/result.h"
 
@@ -62,14 +61,6 @@ class SmtDriver : protected EnvObj
    * ensure that assertions are only preprocessed in one context.
    */
   void refreshAssertions();
-  /**
-   * Has a call to checkSat or refreshAssertions thrown an exception, e.g. since
-   * an assertion or assumption has an illegal term? This is not recoverable.
-   * In particular, the assumptions of that call may still be asserted and the
-   * assertions it was processing may be lost. Hence, this driver (and the
-   * underlying SMT solver) should not be used if this method returns true.
-   */
-  bool hasFailed() const;
   /**
    * Debug check the model of the last call to checkSat, which checks that the
    * model satisfies all facts asserted to the theory engine.
@@ -146,18 +137,12 @@ class SmtDriver : protected EnvObj
   /** assertions pipeline */
   preprocessing::AssertionPipeline d_ap;
   /**
-   * The utility used for checking for illegal inputs
-   */
-  IllegalChecker d_illegalChecker;
-  /**
    * Whether the current call to checkSat has assumptions. If so, the
    * assertions given to checkSatNext in incremental mode are exactly the
    * assumptions of that call, since all other assertions were pushed to the
    * SAT solver when the context was pushed (see notifyPushPre).
    */
   bool d_hasAssumptions;
-  /** Whether a call has thrown an exception, see hasFailed. */
-  bool d_failed;
   /**
    * The utility used for verifying candidate models, when the option
    * modelVerify is enabled.
