@@ -21,7 +21,9 @@
 #include "proof/trust_node.h"
 #include "smt/env.h"
 #include "test_smt.h"
+#include "theory/quantifiers/eager/cg_table.h"
 #include "theory/quantifiers/eager/enode.h"
+#include "theory/quantifiers/eager/fingerprints.h"
 #include "theory/quantifiers/eager/lemma_proof_generator.h"
 #include "theory/quantifiers/eager/quantifier_normalizer.h"
 #include "theory/quantifiers/eager/trail.h"
@@ -445,6 +447,66 @@ TEST_F(TestTheoryWhiteQuantifiersEager, enode_lbl_hash)
   ASSERT_FALSE(ey->hasLblHash());
   ASSERT_TRUE(ex->getLbls().empty());
   ey->d_root = ey;
+}
+
+TEST_F(TestTheoryWhiteQuantifiersEager, cg_table)
+{
+  Node x = d_nodeManager->mkVar("x", d_int);
+  Node y = d_nodeManager->mkVar("y", d_int);
+  ENodeMaker em;
+  em.mk(x);
+  em.mk(y);
+  ENode* fxy = em.mk(d_nodeManager->mkNode(Kind::APPLY_UF, d_f, x, y));
+  ENode* fyx = em.mk(d_nodeManager->mkNode(Kind::APPLY_UF, d_f, y, x));
+  ENode* xy = em.mk(d_nodeManager->mkNode(Kind::ADD, x, y));
+  ENode* yx = em.mk(d_nodeManager->mkNode(Kind::ADD, y, x));
+
+  CgTable table;
+  ASSERT_EQ(table.insert(fxy), fxy);
+  ASSERT_EQ(table.find(fyx), nullptr);
+  ASSERT_EQ(table.insert(fyx), fyx);
+  ASSERT_EQ(table.insert(xy), xy);
+  ASSERT_EQ(table.find(yx), xy);
+  ASSERT_EQ(table.insert(yx), xy);
+  ASSERT_TRUE(table.containsPtr(xy));
+  ASSERT_FALSE(table.containsPtr(yx));
+  table.erase(xy);
+  ASSERT_EQ(table.find(yx), nullptr);
+  ASSERT_EQ(table.insert(yx), yx);
+  ASSERT_EQ(table.find(xy), yx);
+}
+
+TEST_F(TestTheoryWhiteQuantifiersEager, fingerprints)
+{
+  Node x = d_nodeManager->mkBoundVar("x", d_int);
+  Node q =
+      mkClosure(Kind::FORALL, x, d_nodeManager->mkNode(Kind::APPLY_UF, d_p, x));
+  Node r = mkClosure(Kind::FORALL, x, d_false);
+  Node a = d_nodeManager->mkVar("a", d_int);
+  ENodeMaker em;
+  ENode* zero = em.mk(d_zero);
+  ENode* ea = em.mk(a);
+  ENode* args[] = {zero};
+  ENode* otherArgs[] = {ea};
+  FingerprintSet set(em.d_trail);
+
+  ASSERT_NE(set.insert(q, 1, args), nullptr);
+  ASSERT_EQ(set.insert(q, 1, args), nullptr);
+  ASSERT_NE(set.insert(r, 1, args), nullptr);
+
+  em.push();
+  Fingerprint* f = set.insert(q, 1, otherArgs);
+  ASSERT_NE(f, nullptr);
+  ASSERT_EQ(f->getQuantifier(), q);
+  ASSERT_EQ(f->getNumArgs(), 1);
+  ASSERT_EQ(f->getArg(0), ea);
+  ASSERT_EQ(set.insert(q, 1, otherArgs), nullptr);
+  em.pop();
+
+  ASSERT_EQ(set.insert(q, 1, args), nullptr);
+  f = set.insert(q, 1, otherArgs);
+  ASSERT_NE(f, nullptr);
+  ASSERT_EQ(f->getArg(0), ea);
 }
 
 }  // namespace test
