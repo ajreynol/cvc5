@@ -1,5 +1,3 @@
-; Ethos does not support variables with the name of a sort in reference files.
-; DISABLE-TESTER: cpc-reference
 ; EXPECT: unsat
 (set-logic ALL)
 (declare-sort b 0)

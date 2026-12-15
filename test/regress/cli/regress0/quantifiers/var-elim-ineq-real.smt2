@@ -1,5 +1,3 @@
-; Ethos does not support mixed integer and real arithmetic in reference files.
-; DISABLE-TESTER: cpc-reference
 ; EXPECT: unsat
 (set-logic ALL)
 (declare-fun a () Real)

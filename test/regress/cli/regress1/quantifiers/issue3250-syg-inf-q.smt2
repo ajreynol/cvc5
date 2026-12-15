@@ -1,5 +1,3 @@
-; Ethos does not support and/or applied to a single argument in reference files.
-; DISABLE-TESTER: cpc-reference
 ;; Unary AND is not supported in Alethe
 ; DISABLE-TESTER: alethe
 (set-logic ALL)

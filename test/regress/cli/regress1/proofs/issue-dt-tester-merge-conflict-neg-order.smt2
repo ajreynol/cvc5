@@ -1,5 +1,3 @@
-; Ethos does not support and/or applied to a single argument in reference files.
-; DISABLE-TESTER: cpc-reference
 ; COMMAND-LINE: --sat-solver=cadical
 ; EXPECT: unsat
 ; Tests proof reconstruction of a datatypes tester merge conflict where the

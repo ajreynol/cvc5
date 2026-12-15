@@ -1,5 +1,3 @@
-; Ethos does not support the Relation sort in reference files.
-; DISABLE-TESTER: cpc-reference
 ; EXPECT: unsat
 (set-option :incremental false)
 (set-logic ALL)

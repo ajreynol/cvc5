@@ -1,5 +1,3 @@
-; Ethos does not support and/or applied to a single argument in reference files.
-; DISABLE-TESTER: cpc-reference
 ; EXPECT: unsat
 ; DISABLE-TESTER: alethe
 (set-logic ALL)
