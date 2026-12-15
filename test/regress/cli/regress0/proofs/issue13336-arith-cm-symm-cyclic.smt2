@@ -7,5 +7,5 @@
 (declare-fun x () Int)
 (declare-fun y () Int)
 (assert (> x y 0))
-(assert (= (/ 3 (/ x y)) x))
+(assert (= (/ 3 (/ x y)) (to_real x)))
 (check-sat)
