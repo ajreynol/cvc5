@@ -1,25 +1,27 @@
 # PR plan: `--eager-e-matching` to cvc5 main
 
-Branch `eagerInst-z3-3`, measured against `cvcm/main` @ `faf0d3b3a9`
-(2026-12-11, just after C3 was merged).
+Branch `eagerInst-z3-3`, measured against `cvcm/main` @ `c38100ea43`
+(2026-12-14, just after H1 and C5 were merged together; merged into the
+branch as `29d7f963d2`).
 Target: **at most ~800 changed lines per PR**, counting comments. What
-remains after #13130, #13156, C1, C2 and C3:
+remains after #13130, #13156 and C1–C5 (with H1):
 
 | Area | Lines |
 |---|---|
-| The core, `src/theory/quantifiers/eager/` (24 files + README) | ~10.9k |
+| The core, `src/theory/quantifiers/eager/` (14 files + README) | ~8.8k, 254 of them the README |
 | Wiring: options, `set_defaults`, prop engine policy, module creation, CMake, the `notifyMasterMerge` hook (again) | ~145 |
 | Regressions, `regress0/quantifiers/eager/` (37 files + CMake) | ~620 |
 
-That is **19 PRs**: 17 for the core (C4–C19 and H1–H3, without C7 and C16,
-which were folded into others), and W1–W2, which wire it in and test it. The
+That is **16 PRs**: 14 for the core (H2, C6, C8–C15, H3, C17–C19; C7 and C16
+were folded into others), and W1–W2, which wire it in and test it. The
 connections still dangling are covered by temporary stubs (see D1). Each PR
 builds, links and passes CI on its own. Until W1 lands, no module is created,
 so everything before it is dead code; the "dangling" connections are
 functions whose implementation has not landed yet.
 
-**Next: C4** (`cg_table.{h,cpp}`, `fingerprints.{h,cpp}`, `egraph.h`). It
-needs nothing beyond what is in main and its own files: no stubs.
+**Next: H2** (`mam.h`, `quantifier_manager.h`, `smt_context.h`, ~745
+lines). Header-only, and every eager header they include has landed or is
+in H2, so it needs no stubs.
 
 ---
 
@@ -56,8 +58,36 @@ needs nothing beyond what is in main and its own files: no stubs.
   - `isTrueEq` is false for an equality whose arguments are suppressed;
   - unit tests for construction and destruction, congruence, temporary
     enodes and label hashes.
+- [x] C4: #13350 (merged 2026-12-14, `bf3638a562`), 951 lines, 126 of them
+      unit tests. Differences from the branch, brought to it by the merge of
+      main (`2105c629d7`):
+  - a fingerprint is hashed on its quantifier and its current bindings, as
+    in Z3, so the lookup modulo the equivalence classes hashes the roots. It
+    used to hash the bindings as first passed to `insert`, so that lookup
+    could miss a recorded duplicate. A fingerprint without bindings
+    allocates nothing;
+  - `TrailStack`: allocations too large for the context memory manager are
+    freed after the pop, not by a trail object during it, so the
+    context-dependent data restored in the same pop can still read them.
+    `~TrailStack` undoes and frees everything, and it is not copyable;
+  - `CgTable::erase` asserts that its argument is in the table;
+  - unit tests for commutative lookup in `CgTable` and for fingerprint
+    backtracking.
+- [x] H1 and C5, as one PR: #13358 (merged 2026-12-14, `c38100ea43`), 1335
+      lines, no unit tests. Main now has `pending.cpp`, with the stubs of
+      `PropCore::{findAssignment, notifyRelevant}`. Differences from the
+      branch, brought to it by the merge of main (`29d7f963d2`):
+  - `RelevancyPropagator::d_qhead` is a `context::CDO<size_t>`. A pop
+    restores the head saved at the enclosing scope, so the expressions still
+    pending at the push are propagated again. The branch used to move the
+    head to the end, as Z3's `unmark_relevant_exprs` does. Sound, but it
+    changes behavior: see Testing;
+  - the edge maps (`d_dependents`, `d_gateWatches`) hold `Node`, not
+    `TNode`;
+  - `PropCore`'s relevancy accessors assert that the propagator exists.
 
-The files of C1, C2 and C3 are identical on the branch and in main.
+The files landed so far are identical on the branch and in main (checked
+after `29d7f963d2`), except `pending.cpp`, which only main has (see Process).
 
 ## Loose ends
 
@@ -134,7 +164,7 @@ objects, in landing order (checked again after C2, see "Landing order"):
 
 | Caller (PR) | Calls, defined later | Stub until |
 |---|---|---|
-| `relevancy` (C5) | `PropCore::{findAssignment, notifyRelevant}` | C6 |
+| `relevancy` (C5, merged) | `PropCore::{findAssignment, notifyRelevant}`, stubbed in main's `pending.cpp` | C6 |
 | `prop_core` (C6) | `SmtContext::{notifyRelevant, notifyBoolVarDeleted}` | C17 |
 | `egraph` (C8) | `SmtContext::{notifyMerge, propagateBoolENodeAssignment, getCancelFlag}` | C17 |
 | `qi_queue` (C9) | `SmtContext::{internalizeInstance, resourceLimitsExceeded, getCancelFlag}` | C17 |
@@ -151,12 +181,13 @@ The header hub remains as well. `prop_core.cpp`, `egraph.cpp`, `qi_queue.cpp`,
 `eager_e_matching.h`. So the headers land before their `.cpp` files, in three
 PRs of their own (header-only, but for the hook in H3):
 
-- **H1, before C5**: `relevancy.h`, `prop_core.h`. They cannot wait for C6:
+- **H1, before C5** (merged together with C5, #13358): `relevancy.h`,
+  `prop_core.h`. They cannot wait for C6:
   `relevancy.cpp` calls `PropCore`.
 - **H2, before C6**: `mam.h`, `quantifier_manager.h`, `smt_context.h`. They
   cannot wait for C8, as this plan said before: `prop_core.cpp` calls
-  `SmtContext`. `checker.h` and `qi_queue.h`, which they include, land in C5,
-  which has the room.
+  `SmtContext`. `checker.h` and `qi_queue.h`, which they include, landed
+  with C5.
 - **H3, before C17**: `fact_feed.h`, `eager_e_matching.h`, and the hook that
   #13305 removed, which `EagerEMatching` overrides:
   `QuantifiersModule::notifyMasterMerge`, `QuantifiersEngine::eqNotifyMerge`
@@ -166,7 +197,8 @@ PRs of their own (header-only, but for the hook in H3):
 
 ### Landing order
 
-**C3, C4, H1, C5, H2, C6, C8, C9, C10–C15, H3, C17, C18, C19, W1, W2.**
+C3, C4, H1, C5 (merged; H1 and C5 as one PR), then **H2, C6, C8, C9,
+C10–C15, H3, C17, C18, C19, W1, W2.**
 
 Checked on 2026-12-11 by adding the files of each PR to main @ `322d384ad4` in
 this order: every new `.cpp` file compiles, every new header compiles on its
@@ -189,10 +221,9 @@ C16 (now H2) and C20 (now in C19 and W1) are gone.
 | C1 (merged, #13163) | `trail.h`, `statistics.h`, `bool_var_data.h`, `clause.h`, `watch_list.{h,cpp}`; CMake entries; `licenses/z3-LICENSE`, `COPYING` | 810 | util/trail.h, smt_statistics.h, smt_bool_var_data.h, smt_clause.h, watch_list.* |
 | C2 (merged, #13323) | `quantifier_normalizer.{h,cpp}`, `BoundVarId::EAGER_QUANT_VAR`; `lemma_proof_generator.{h,cpp}`, `InferenceId::QUANTIFIERS_INST_EAGER_E_MATCHING` (which it uses); unit tests | 875 | (original cvc5) |
 | C3 (merged, #13332) | `enode.{h,cpp}`; unit tests | 1041 | smt_enode.* |
-| **C4 (next)** | `cg_table.{h,cpp}`, `fingerprints.{h,cpp}`, `egraph.h` | 760 | smt_cg_table.*, fingerprints.*, smt_context.h (E-graph part) |
-| H1 | `relevancy.h`, `prop_core.h` | 700 | smt_relevancy.h, smt_context.h |
-| C5 | `relevancy.cpp`; `pending.cpp` with its first stubs; `checker.h`, `qi_queue.h` | 650 | smt_relevancy.cpp, smt_checker.h, qi_queue.h |
-| H2 | `mam.h`, `quantifier_manager.h`, `smt_context.h` | 745 | mam.h, smt_quantifier.h, smt_context.h |
+| C4 (merged, #13350) | `cg_table.{h,cpp}`, `fingerprints.{h,cpp}`, `egraph.h`; unit tests | 951 | smt_cg_table.*, fingerprints.*, smt_context.h (E-graph part) |
+| H1 + C5 (merged as one PR, #13358) | `relevancy.{h,cpp}`, `prop_core.h`; `pending.cpp` with its first stubs; `checker.h`, `qi_queue.h` | 1335 | smt_relevancy.*, smt_context.h, smt_checker.h, qi_queue.h |
+| **H2 (next)** | `mam.h`, `quantifier_manager.h`, `smt_context.h` | 745 | mam.h, smt_quantifier.h, smt_context.h |
 | C6 | `prop_core.cpp` | 700 | smt_internalizer.cpp, smt_context.cpp (Boolean parts) |
 | C8 | `egraph.cpp` | 660 | smt_context.cpp (E-graph part) |
 | C9 | `checker.cpp`, `qi_queue.cpp`; option `--eager-e-matching-threshold` (expert; `qi_queue.cpp` reads it) | 440 | smt_checker.cpp, qi_queue.cpp |
@@ -228,8 +259,9 @@ Notes on the splits:
   logs. If needed, open with `[[maybe_unused]]` and remove it in C15.
 - **The regular option `--eager-e-matching`** waits for W1, so no
   user-visible option does nothing in the meantime.
-- **Unit tests** are not counted in the table. C4 is close to the cap
-  without any; C2 and C3 were merged at 875 and 1041 lines with their tests.
+- **Unit tests** are not counted in the table of what remains. Merged
+  sizes, with their tests: C2 875, C3 1041, C4 951; H1 + C5, without
+  tests, 1335.
 
 ## W1: `--eager-e-matching`, wired in (~540 lines)
 
@@ -272,11 +304,16 @@ With W1 they would be ~900 lines. Merge the two if the reviewers do not mind.
   (below) on the branch at every rebase, and keep the time between C1 and W1
   short. C2 added a unit test file, `theory_quantifiers_eager_white.cpp`;
   extend it where a component can be tested alone: `ENode` (C3, done),
-  `CgTable` and `FingerprintSet` (C4), `EGraph` (C8).
+  `CgTable` and `FingerprintSet` (C4, done), `EGraph` (C8).
 - **Changes made in review** come back to the branch by merging main, as for
-  C1 and C2. After each merge, check that the files landed so far are
+  C1–C5. After each merge, check that the files landed so far are
   identical: `git diff cvcm/main HEAD -- src/theory/quantifiers/eager` should
-  list only files that have not landed.
+  list only files that have not landed, and `pending.cpp`.
+- **`pending.cpp` is in main only.** The branch defines everything it stubs,
+  so a merge of main that changes it conflicts (modify/delete): resolve with
+  `git rm`, and keep it out of the branch's `src/CMakeLists.txt`, where it
+  would define those functions twice. Each PR writes main's version itself,
+  since the branch has none to check out.
 - After the last PR: delete the branch's copy of anything left over and diff
   main against the branch. The diff should be empty, apart from the
   non-upstreamed README sections.
@@ -284,12 +321,18 @@ With W1 they would be ~900 lines. Merge the two if the reviewers do not mind.
 ## Testing (branch, before W1)
 
 The last run recorded here is the D1 one (`496c11f7dc`). The branch has
-changed since: the review changes to C1 (`trail.h`) and C2 (normalizer,
-proofs), and main's #13305, which changes the terms that cvc5's own E-matching
-considers. So measure again, against a new baseline.
+changed since: the review changes to C1 (`trail.h`), C2 (normalizer,
+proofs), C4 (fingerprint hashing, which can change which instances are
+found to be duplicates; `TrailStack` heap allocations) and C5 (the relevancy
+queue head after a pop, which now differs from Z3), and main's #13305, which
+changes the terms that cvc5's own E-matching considers. So measure again,
+against a new baseline. If C5's queue head costs time, raise it in a later
+PR, with the numbers.
 
 - [x] D1 equivalence on the 388-file Verus set (identical results and
       stats). See D1.
+- [x] After `29d7f963d2` (debug build): the 37 regressions that use
+      `--eager-e-matching` pass.
 - [ ] The same set on the current branch: solved count and time against D1.
 - [ ] Debug build: `ctest -L regress0` through `regress2`. Also rerun every
       quantified regression with `--eager-e-matching` added.
@@ -310,7 +353,7 @@ considers. So measure again, against a new baseline.
 
 1. ~~Is ported MIT code acceptable under the `COPYING` scheme, and in which
    header form?~~ Answered by the merge of C1.
-2. Are 18 more PRs of dead code acceptable? C1 and C2 were merged this way.
+2. Are 14 more PRs of dead code acceptable? C1–C5 were merged this way.
    The alternative is a few large PRs reviewed as commit series. Do they want
    `mam.cpp` split into several files?
 3. Is the option `regular` or `expert` while experimental? And do the
