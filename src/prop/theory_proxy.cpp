@@ -389,8 +389,13 @@ void TheoryProxy::enqueueTheoryLiteral(const SatLiteral& l)
   Trace("theory-proxy") << "enqueueing theory literal " << l << " "
                         << literalNode << std::endl;
   Assert(!literalNode.isNull());
-  // Decision level = SAT context level - 1 due to global push().
-  d_queue.push(std::make_pair(literalNode, context()->getLevel() - 1));
+  // The SAT context is pushed once around everything (see
+  // ContextManager::push), once for each user push of the SAT solver, and
+  // once for each decision level. Hence, the decision level is the SAT context
+  // level minus one, minus the assertion level of the SAT solver.
+  int32_t level = static_cast<int32_t>(context()->getLevel()) - 1
+                  - static_cast<int32_t>(d_propEngine->getAssertionLevel());
+  d_queue.push(std::make_pair(literalNode, level));
 }
 
 SatLiteral TheoryProxy::getNextTheoryDecisionRequest()

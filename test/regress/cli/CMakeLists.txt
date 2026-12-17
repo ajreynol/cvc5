@@ -1943,6 +1943,8 @@ set(regress_0_tests
   regress0/prop/proj-issue352-dump-dimacs-assumptions.smt2
   regress0/prop/proj-issue673-partitions-cadical.smt2
   regress0/prop/red-psyco-134.smt2
+  regress0/prop/zll-after-push.smt2
+  regress0/prop/zll-check-sat-assuming.smt2
   regress0/push-pop/boolean/fuzz_12.smt2
   regress0/push-pop/boolean/fuzz_13.smt2
   regress0/push-pop/boolean/fuzz_14.smt2
