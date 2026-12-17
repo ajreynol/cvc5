@@ -571,7 +571,7 @@ bool SimpSolver::eliminateVar(Var v)
     vec<Lit>& resolvent = add_tmp;
     for (int i = 0; i < pos.size(); i++)
         for (int j = 0; j < neg.size(); j++) {
-            bool removable = ca[pos[i]].removable() && ca[pos[neg[j]]].removable();
+            bool removable = ca[pos[i]].removable() && ca[neg[j]].removable();
             if (merge(ca[pos[i]], ca[neg[j]], v, resolvent) &&
                 !addClause_(resolvent, removable, id)) {
                 return false;
