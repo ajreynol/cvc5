@@ -1387,6 +1387,35 @@ TEST_F(TestApiBlackSolver, getStatistics)
   ASSERT_TRUE(hasstats);
 }
 
+TEST_F(TestApiBlackSolver, getStatisticsCnfSteps)
+{
+  // The clausification spends one CnfStep per formula it converts, with and
+  // without proofs.
+  auto cnfSteps = [this](bool proofs) {
+    Solver slv(d_tm);
+    slv.setOption("produce-proofs", proofs ? "true" : "false");
+    slv.setLogic("QF_UF");
+    Term p = d_tm.mkConst(d_bool, "p");
+    Term q = d_tm.mkConst(d_bool, "q");
+    Term r = d_tm.mkConst(d_bool, "r");
+    slv.assertFormula(
+        d_tm.mkTerm(Kind::AND,
+                    {d_tm.mkTerm(Kind::OR, {p, q}),
+                     d_tm.mkTerm(Kind::OR, {p.notTerm(), r}),
+                     d_tm.mkTerm(Kind::OR, {q.notTerm(), r.notTerm()})}));
+    EXPECT_TRUE(slv.checkSat().isSat());
+    std::map<std::string, uint64_t> steps =
+        slv.getStatistics().get("resource::steps::resource").getHistogram();
+    auto it = steps.find("CnfStep");
+    return it == steps.end() ? 0 : it->second;
+  };
+  uint64_t steps = cnfSteps(false);
+  ASSERT_GT(steps, 0);
+  // With proofs, the facts true and (not false) are clausified at
+  // initialization, which costs one step for true and two for (not false).
+  ASSERT_EQ(cnfSteps(true), steps + 3);
+}
+
 TEST_F(TestApiBlackSolver, printStatisticsSafe)
 {
   // do some array reasoning to make sure we have statistics

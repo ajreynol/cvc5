@@ -16,6 +16,7 @@
 #include "prop/minisat/minisat.h"
 #include "theory/builtin/proof_checker.h"
 #include "util/rational.h"
+#include "util/resource_manager.h"
 
 namespace cvc5::internal {
 namespace prop {
@@ -64,6 +65,8 @@ void ProofCnfStream::convertAndAssert(TNode node, bool negated)
   Trace("cnf") << "ProofCnfStream::convertAndAssert(" << node
                << ", negated = " << (negated ? "true" : "false") << ")\n"
                << push;
+  // spend the same resource as CnfStream::convertAndAssert
+  resourceManager()->spendResource(Resource::CnfStep);
   switch (node.getKind())
   {
     case Kind::AND: convertAndAssertAnd(node, negated); break;
