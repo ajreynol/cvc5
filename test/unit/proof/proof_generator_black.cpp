@@ -13,7 +13,9 @@
 #include <algorithm>
 #include <unordered_set>
 
+#include "context/context.h"
 #include "expr/node_manager.h"
+#include "proof/buffered_proof_generator.h"
 #include "proof/proof.h"
 #include "proof/proof_checker.h"
 #include "proof/proof_node.h"
@@ -123,6 +125,36 @@ TEST_F(TestProofBlackProofGenerator, step_buffer_pop_symmetric)
     ASSERT_TRUE(psbn.addStep(ProofRule::ASSUME, {}, {fs}, fs));
     ASSERT_EQ(psbn.getNumSteps(), 2);
   }
+}
+
+TEST_F(TestProofBlackProofGenerator, buffered_generator_symmetric_request)
+{
+  Node xy = d_x.eqNode(d_y);
+  Node yz = d_y.eqNode(d_z);
+  Node xz = d_x.eqNode(d_z);
+  Node zx = d_z.eqNode(d_x);
+  for (bool mkUniqueAssume : {false, true})
+  {
+    context::Context ctx;
+    BufferedProofGenerator bpg(env(), &ctx, mkUniqueAssume, true);
+    ASSERT_TRUE(bpg.addStep(xz, ProofStep(ProofRule::TRANS, {xy, yz}, {})));
+    ASSERT_TRUE(bpg.hasProofFor(zx));
+    std::shared_ptr<ProofNode> pf = bpg.getProofFor(zx);
+    checkProof(pf, zx, {xy, yz});
+    // the stored step is used for its own conclusion, followed by symmetry
+    ASSERT_EQ(pf->getRule(), ProofRule::SYMM);
+    ASSERT_EQ(pf->getChildren()[0]->getRule(), ProofRule::TRANS);
+    ASSERT_EQ(pf->getChildren()[0]->getResult(), xz);
+    // the stored orientation is unchanged
+    checkProof(bpg.getProofFor(xz), xz, {xy, yz});
+  }
+  // without automatic symmetry, only the stored orientation has a proof
+  context::Context ctx;
+  BufferedProofGenerator bpg(env(), &ctx, false, false);
+  ASSERT_TRUE(bpg.addStep(xz, ProofStep(ProofRule::TRANS, {xy, yz}, {})));
+  ASSERT_FALSE(bpg.hasProofFor(zx));
+  ASSERT_EQ(bpg.getProofFor(zx), nullptr);
+  checkProof(bpg.getProofFor(xz), xz, {xy, yz});
 }
 
 }  // namespace test

@@ -108,7 +108,9 @@ std::shared_ptr<ProofNode> BufferedProofGenerator::getProofFor(Node fact)
   // proof steps for the premises. This must be guaranteed by the above loop and
   // is what prevents the duplication of assumption proof nodes (which will be
   // automatically created by the command below when they don't yet exist).
-  cdp.addStep(fact, *(*it).second, d_mkUniqueAssume);
+  // Note that the step is added for the fact it was stored for, which may be
+  // the symmetric form of fact. In that case, cdp proves fact by symmetry.
+  cdp.addStep((*it).first, *(*it).second, d_mkUniqueAssume);
   return cdp.getProofFor(fact);
 }
 
