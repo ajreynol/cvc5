@@ -540,20 +540,21 @@ bool EqProof::expandTransitivityForDisequalities(
 bool EqProof::expandTransitivityForTheoryDisequalities(
     Node conclusion, std::vector<Node>& premises, CDProof* p) const
 {
-  // whether conclusion is a disequality (= (= t1 t2) false), modulo symmetry
-  unsigned termPos = -1;
+  // whether conclusion is a disequality (= (= t1 t2) false), modulo symmetry,
+  // where termPos is the position of (= t1 t2)
+  unsigned termPos = 2;
   for (unsigned i = 0; i < 2; ++i)
   {
     if (conclusion[i].getKind() == Kind::CONST_BOOLEAN
         && !conclusion[i].getConst<bool>()
         && conclusion[1 - i].getKind() == Kind::EQUAL)
     {
-      termPos = i - 1;
+      termPos = 1 - i;
       break;
     }
   }
   // no disequality
-  if (termPos == static_cast<unsigned>(-1))
+  if (termPos == 2)
   {
     return false;
   }
@@ -611,8 +612,16 @@ bool EqProof::expandTransitivityForTheoryDisequalities(
   Trace("eqproof-conv") << "EqProof::expandTransitivityForDisequalities: via "
                            "congruence derived "
                         << congConclusion << "\n";
+  // The transitivity step concludes the disequality oriented as
+  // (= (= t1 t2) false). If the conclusion is (= false (= t1 t2)), it follows
+  // by symmetry.
+  Node predConclusion = conclusion[termPos].eqNode(conclusion[1 - termPos]);
   std::vector<Node> transitivityChildren{congConclusion, constEquality};
-  p->addStep(conclusion, ProofRule::TRANS, {transitivityChildren}, {});
+  p->addStep(predConclusion, ProofRule::TRANS, {transitivityChildren}, {});
+  if (predConclusion != conclusion)
+  {
+    p->addStep(conclusion, ProofRule::SYMM, {predConclusion}, {});
+  }
   return true;
 }
 
