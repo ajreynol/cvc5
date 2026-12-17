@@ -9,14 +9,14 @@
  *
  * Implementation of counterexample-guided quantifier instantiation strategies.
  */
-#include "theory/quantifiers/cegqi/inst_strategy_cegqi.h"
+#include <tuple>
 
 #include "expr/node_algorithm.h"
 #include "expr/skolem_manager.h"
 #include "options/base_options.h"
 #include "options/quantifiers_options.h"
 #include "theory/arith/arith_msum.h"
-#include "theory/smt_engine_subsolver.h"
+#include "theory/quantifiers/cegqi/inst_strategy_cegqi.h"
 #include "theory/quantifiers/first_order_model.h"
 #include "theory/quantifiers/instantiate.h"
 #include "theory/quantifiers/quantifiers_attributes.h"
@@ -25,7 +25,9 @@
 #include "theory/quantifiers/term_registry.h"
 #include "theory/quantifiers/term_util.h"
 #include "theory/rewriter.h"
+#include "theory/smt_engine_subsolver.h"
 #include "util/rational.h"
+#include "util/resource_manager.h"
 
 using namespace std;
 using namespace cvc5::internal::kind;
@@ -38,16 +40,16 @@ namespace quantifiers {
 namespace {
 
 /**
- * A sufficient test for closed LRA sentences. For each existential, search
+ * An LRA strategy for either player. For each existential, search
  * for a constant plus a linear combination of the positive and negative
  * parts of the universal variables in its scope. These are the only inputs
  * the witness may observe. Use a separate QF check on the concrete strategy
  * before marking any quantifier satisfied. Failure is inconclusive.
  */
-class EarlyLra
+class LraStrategy
 {
  public:
-  explicit EarlyLra(Env& env)
+  explicit LraStrategy(Env& env)
       : d_env(env),
         d_nm(env.getNodeManager()),
         d_zero(d_nm->mkConstReal(Rational(0))),
@@ -56,24 +58,90 @@ class EarlyLra
   {
   }
 
-  bool check(Node q)
+  // Delay registering the counterexample lemma until this quantifier
+  // actually occurs positively in the current SAT assignment.
+  static bool eligible(Env& env, Node q)
   {
+    const LogicInfo& logic = env.getLogicInfo();
+    const Options& opts = env.getOptions();
+    if (opts.base.incrementalSolving || opts.quantifiers.cegqiNestedQE
+        || opts.quantifiers.cegqiNestedQEWasSetByUser
+        || !logic.isPure(THEORY_ARITH) || !logic.isLinear()
+        || logic.areIntegersUsed() || !logic.areRealsUsed()
+        || q.getNumChildren() != 2)
+    {
+      return false;
+    }
+    std::unordered_set<Node> symbols;
+    expr::getSymbols(q, symbols);
+    bool hasSkolem = false;
+    for (const Node& v : symbols)
+    {
+      // A real parameter (including a Skolem from an earlier instance) is
+      // universally quantified for synthesis. Do not consider internal
+      // counterexample variables or symbols of any other theory.
+      if (!v.getType().isReal()) return false;
+      if (v.getKind() == Kind::VARIABLE) continue;
+      if (v.getKind() != Kind::SKOLEM
+          || env.getNodeManager()->getSkolemManager()->getId(v)
+                 != SkolemId::QUANTIFIERS_SKOLEMIZE)
+      {
+        return false;
+      }
+      hasSkolem = true;
+    }
+    // The last universal block may still depend on an earlier Skolem.
+    return hasSkolem || NestedQe::hasNestedQuantification(q);
+  }
+
+  /** A positive result here validates the whole formula for all parameters.
+   * In the other direction only suggest terms for a standard instantiation.
+   * Never use the result of a strategy search alone to refute q.
+   */
+  bool check(Node q, bool positive, std::vector<Node>& moves)
+  {
+    d_timer.set(s_probeMs);
+    std::unordered_set<Node> syms;
+    expr::getSymbols(q, syms);
+    std::vector<Node> params(syms.begin(), syms.end());
+    std::sort(params.begin(), params.end());
+    std::vector<Node> inputs, values;
+    for (const Node& v : params)
+    {
+      if (!bind(v, true)) return false;
+      if (!positive)
+      {
+        Node nonneg = d_nm->mkNode(Kind::GEQ, v, d_zero);
+        inputs.push_back(d_basis[d_basis.size() - 2]);
+        inputs.push_back(d_basis.back());
+        // Use p = v + m so an affine move needs no sign split.
+        // Later active formulas may contain the same negative part.
+        Node m = d_env.getRewriter()->rewrite(d_nm->mkNode(
+            Kind::ITE, nonneg, d_zero, d_nm->mkNode(Kind::NEG, v)));
+        values.push_back(d_nm->mkNode(Kind::ADD, v, m));
+        values.push_back(m);
+        d_rows[m].emplace_back(d_basis.size() - 1, d_one);
+      }
+    }
     Node search, matrix;
-    if (!build(q, true, search, matrix) || d_coeffs.empty())
+    if (!build(q, positive, search, matrix) || d_coeffs.empty())
     {
       return false;
     }
     std::unique_ptr<SolverEngine> finder;
-    initializeSubsolver(finder, d_env, true, 80);
+    initializeSubsolver(finder, d_env, true, s_probeMs);
     finder->setOption("produce-models", "true");
     finder->assertFormula(search);
     Result r = finder->checkSat();
-    Trace("cegqi-quant") << "Early LRA search: " << r << std::endl;
+    Trace("cegqi-quant") << "Active LRA search " << positive << ": " << r
+                         << std::endl;
     if (r.getStatus() != Result::SAT)
     {
       return false;
     }
+    // Keep the model values live for the shared substitution cache.
     std::vector<Node> model;
+    std::unordered_map<TNode, TNode> subst;
     for (const Node& c : d_coeffs)
     {
       Node v = finder->getValue(c);
@@ -82,18 +150,37 @@ class EarlyLra
         return false;
       }
       model.push_back(v);
+      subst.emplace(c, v);
+    }
+    if (!positive)
+    {
+      // Only instantiate the leading universal block. Its terms can
+      // mention earlier parameters but no later variable. The normal
+      // instantiation proof justifies the lemma even for a bad strategy.
+      for (size_t i = 0; i < inputs.size(); ++i)
+      {
+        subst.emplace(inputs[i], values[i]);
+      }
+      for (size_t i = 0; i < q[0].getNumChildren(); ++i)
+      {
+        Node t = d_terms[params.size() + i].substitute(subst);
+        moves.push_back(d_env.getRewriter()->rewrite(t));
+      }
+      return true;
     }
     std::vector<Node> terms;
     for (const Node& t : d_terms)
     {
-      terms.push_back(t.substitute(d_coeffs.begin(), d_coeffs.end(),
-                                   model.begin(), model.end()));
+      terms.push_back(t.substitute(subst));
     }
     // Check the original matrix with the concrete strategy. Each universal
     // is p - m, with fresh p,m >= 0. Checking every decomposition covers
     // p = max(x,0), m = max(-x,0), without any sign case splits.
-    Node falsified = matrix.substitute(d_vars.begin(), d_vars.end(),
-                                       terms.begin(), terms.end()).negate();
+    Node falsified =
+        matrix
+            .substitute(
+                d_vars.begin(), d_vars.end(), terms.begin(), terms.end())
+            .negate();
     d_domain.push_back(falsified);
     Node bad = d_nm->mkAnd(d_domain);
     if (expr::hasBoundVar(bad))
@@ -101,8 +188,10 @@ class EarlyLra
       return false;
     }
     bad = d_env.getRewriter()->rewrite(bad);
-    Result checked = checkWithSubsolver(bad, SubsolverSetupInfo(d_env), true, 80);
-    Trace("cegqi-quant") << "Early LRA counterexample: " << checked << std::endl;
+    Result checked =
+        checkWithSubsolver(bad, SubsolverSetupInfo(d_env), true, s_probeMs);
+    Trace("cegqi-quant") << "Active LRA counterexample: " << checked
+                         << std::endl;
     return checked.getStatus() == Result::UNSAT;
   }
 
@@ -115,7 +204,7 @@ class EarlyLra
 
   bool bind(Node x, bool universal)
   {
-    if (!x.getType().isReal() || !d_seen.insert(x).second || d_seen.size() > 32)
+    if (d_timer.expired() || !x.getType().isReal() || !d_seen.insert(x).second)
     {
       return false;
     }
@@ -128,9 +217,8 @@ class EarlyLra
       d_domain.push_back(d_nm->mkNode(Kind::GEQ, p, d_zero));
       d_domain.push_back(d_nm->mkNode(Kind::GEQ, m, d_zero));
       d_terms.push_back(d_nm->mkNode(Kind::SUB, p, m));
-      row.resize(d_basis.size());
-      row.push_back(d_one);
-      row.push_back(d_nm->mkConstReal(Rational(-1)));
+      row.emplace_back(d_basis.size(), d_one);
+      row.emplace_back(d_basis.size() + 1, d_nm->mkConstReal(Rational(-1)));
       d_basis.push_back(p);
       d_basis.push_back(m);
     }
@@ -139,9 +227,10 @@ class EarlyLra
       std::vector<Node> ts;
       for (const Node& b : d_basis)
       {
+        if (d_timer.expired()) return false;
         Node c = NodeManager::mkDummySkolem("c", x.getType());
         d_coeffs.push_back(c);
-        row.push_back(c);
+        row.emplace_back(ts.size(), c);
         ts.push_back(b == d_one ? c : d_nm->mkNode(Kind::MULT, c, b));
       }
       d_terms.push_back(sum(ts));
@@ -149,49 +238,98 @@ class EarlyLra
     return true;
   }
 
-  bool build(Node n, bool pol, Node& test, Node& matrix)
+  // Postorder over the Boolean DAG. The scope and polarity determine
+  // which basis is available and which inequalities must hold. Each
+  // quantified node introduces its own scope. Reject reused binders.
+  bool build(Node q, bool positive, Node& search, Node& matrix)
   {
-    if (++d_visits > 512)
+    struct Visit
     {
-      return false;
-    }
-    Kind k = n.getKind();
-    if (k == Kind::FORALL && n.getNumChildren() == 2)
+      Node node;
+      bool pol;
+      Node scope;
+      bool finish = false;
+      size_t saved = 0;
+    };
+    using Key = std::tuple<Node, bool, Node>;
+    std::map<Key, std::pair<Node, Node>> cache;
+    std::vector<Visit> todo{{q, positive, Node::null()}};
+    while (!todo.empty())
     {
-      size_t saved = d_basis.size();
-      for (const Node& x : n[0])
+      if (d_timer.expired() || d_env.getResourceManager()->out()) return false;
+      Visit visit = todo.back();
+      todo.pop_back();
+      Node n = visit.node;
+      bool pol = visit.pol;
+      Node scope = visit.scope;
+      Key key{n, pol, scope};
+      if (cache.count(key)) continue;
+      Kind k = n.getKind();
+      if (!visit.finish)
       {
-        if (!bind(x, pol)) return false;
+        if (k == Kind::FORALL && n.getNumChildren() == 2)
+        {
+          visit.saved = d_basis.size();
+          for (const Node& x : n[0])
+          {
+            if (!bind(x, pol)) return false;
+          }
+          visit.finish = true;
+          todo.push_back(visit);
+          todo.push_back({n[1], pol, n});
+        }
+        else if (k == Kind::NOT || k == Kind::AND || k == Kind::OR)
+        {
+          visit.finish = true;
+          todo.push_back(visit);
+          for (size_t i = n.getNumChildren(); i > 0; --i)
+          {
+            todo.push_back({n[i - 1], k == Kind::NOT ? !pol : pol, scope});
+          }
+        }
+        else
+        {
+          Node test;
+          if (!literal(n, pol, test)) return false;
+          cache[key] = {test, n};
+        }
+        continue;
       }
-      if (!build(n[1], pol, test, matrix)) return false;
-      d_basis.resize(saved);
-      for (const Node& x : n[0]) d_rows.erase(x);
-      return true;
-    }
-    if (k == Kind::NOT)
-    {
-      if (!build(n[0], !pol, test, matrix)) return false;
-      matrix = matrix.negate();
-      return true;
-    }
-    if (k == Kind::AND || k == Kind::OR)
-    {
-      std::vector<Node> tests, children;
-      for (const Node& c : n)
+      if (k == Kind::FORALL)
       {
-        Node t, m;
-        if (!build(c, pol, t, m)) return false;
-        tests.push_back(t);
-        children.push_back(m);
+        cache[key] = cache.at({n[1], pol, n});
+        d_basis.resize(visit.saved);
+        for (const Node& x : n[0]) d_rows.erase(x);
       }
-      test = (k == Kind::AND) == pol ? d_nm->mkAnd(tests) : d_nm->mkOr(tests);
-      matrix = d_nm->mkNode(k, children);
-      return true;
+      else if (k == Kind::NOT)
+      {
+        auto child = cache.at({n[0], !pol, scope});
+        cache[key] = {child.first, child.second.negate()};
+      }
+      else
+      {
+        std::vector<Node> tests, children;
+        for (const Node& c : n)
+        {
+          const auto& child = cache.at({c, pol, scope});
+          tests.push_back(child.first);
+          children.push_back(child.second);
+        }
+        Node test =
+            (k == Kind::AND) == pol ? d_nm->mkAnd(tests) : d_nm->mkOr(tests);
+        cache[key] = {test, d_nm->mkNode(k, children)};
+      }
     }
+    std::tie(search, matrix) = cache.at({q, positive, Node::null()});
+    return true;
+  }
+
+  bool literal(Node n, bool pol, Node& test)
+  {
     // For a non-negative linear form require a non-negative intercept and
     // slopes. For a strict negative form only the intercept must be strict.
     std::map<Node, Node> msum;
-    if (k != Kind::GEQ || !ArithMSum::getMonomialSumLit(n, msum))
+    if (n.getKind() != Kind::GEQ || !ArithMSum::getMonomialSumLit(n, msum))
     {
       return false;
     }
@@ -205,13 +343,9 @@ class EarlyLra
       }
       auto it = d_rows.find(v);
       if (it == d_rows.end()) return false;
-      const auto& row = it->second;
-      for (size_t i = 0; i < row.size(); ++i)
+      for (const auto& [i, coeff] : it->second)
       {
-        if (!row[i].isNull())
-        {
-          cols[i].push_back(ArithMSum::mkCoeffTerm(c, row[i]));
-        }
+        cols[i].push_back(ArithMSum::mkCoeffTerm(c, coeff));
       }
     }
     std::vector<Node> checks;
@@ -222,7 +356,6 @@ class EarlyLra
       checks.push_back(d_nm->mkNode(rel, sum(cols[i]), d_zero));
     }
     test = d_nm->mkAnd(checks);
-    matrix = n;
     return true;
   }
 
@@ -230,9 +363,12 @@ class EarlyLra
   NodeManager* d_nm;
   Node d_zero, d_one;
   std::vector<Node> d_basis, d_coeffs, d_vars, d_terms, d_domain;
-  std::map<Node, std::vector<Node>> d_rows;
+  std::map<Node, std::vector<std::pair<size_t, Node>>> d_rows;
   std::unordered_set<Node> d_seen;
-  size_t d_visits = 0;
+  // Reuse the witness prototype's per-query time allowance for construction.
+  // Parent resource limits apply to both independent QF calls as well.
+  static constexpr uint64_t s_probeMs = 80;
+  WallClockTimer d_timer;
 };
 
 }  // namespace
@@ -401,59 +537,94 @@ bool InstStrategyCegqi::registerCbqiLemma(Node q)
   }
 }
 
-void InstStrategyCegqi::reset_round(CVC5_UNUSED Theory::Effort effort)
+void InstStrategyCegqi::reset_round(Theory::Effort effort)
 {
   d_cbqi_set_quant_inactive = false;
   d_incomplete_check = false;
   d_active_quant.clear();
+  // If a new strategy instance advances search, give its descendants
+  // a chance before installing the ordinary counterexample lemmas.
+  std::vector<Node> deferred;
+  bool advanced = false;
   // check if any cbqi lemma has not been added yet
   FirstOrderModel* fm = d_treg.getModel();
   size_t nquant = fm->getNumAssertedQuantifiers();
   for (size_t i = 0; i < nquant; i++)
   {
     Node q = fm->getAssertedQuantifier(i);
-    // it is not active if it corresponds to a rewrite rule: we will process in
-    // rewrite engine
     if (d_validated.find(q) != d_validated.end())
     {
       fm->setQuantifierActive(q, false);
       continue;
     }
-    if (doCbqi(q))
+    if (!doCbqi(q) || !fm->isQuantifierActive(q))
     {
-      if (fm->isQuantifierActive(q))
+      continue;
+    }
+    if (!hasAddedCbqiLemma(q) && LraStrategy::eligible(d_env, q))
+    {
+      if (effort != Theory::EFFORT_LAST_CALL) continue;
+      if (!d_qstate.isInConflict() && d_triedStrategy.insert(q).second)
       {
-        d_active_quant[q] = true;
-        Trace("cegqi-debug")
-            << "Check quantified formula " << q << "..." << std::endl;
-        Node cel = getCounterexampleLiteral(q);
-        bool value;
-        if (d_qstate.getValuation().hasSatValue(cel, value))
+        std::vector<Node> moves;
+        if (NestedQe::hasNestedQuantification(q)
+            && LraStrategy(d_env).check(q, true, moves))
         {
-          Trace("cegqi-debug")
-              << "...CE Literal has value " << value << std::endl;
-          if (!value)
-          {
-            if (d_qstate.getValuation().isDecision(cel))
-            {
-              Trace("cegqi-warn")
-                  << "CBQI WARNING: Bad decision on CE Literal." << std::endl;
-            }
-            else
-            {
-              Trace("cegqi") << "Inactive : " << q << std::endl;
-              fm->setQuantifierActive(q, false);
-              d_cbqi_set_quant_inactive = true;
-              d_active_quant.erase(q);
-            }
-          }
+          Trace("cegqi-quant") << "Active LRA validated: " << q << std::endl;
+          d_validated.insert(q);
+          fm->setQuantifierActive(q, false);
+          continue;
+        }
+        if (!d_qreg.getQuantAttributes().isQuantElimPartial(q)
+            && LraStrategy(d_env).check(q, false, moves)
+            && d_qim.getInstantiate()->addInstantiation(
+                q, moves, InferenceId::QUANTIFIERS_INST_CEGQI))
+        {
+          Trace("cegqi-quant") << "Active LRA instance: " << q << std::endl;
+          advanced = true;
+        }
+      }
+      d_incomplete_check = true;
+      deferred.push_back(q);
+      continue;
+    }
+    d_active_quant[q] = true;
+    Trace("cegqi-debug") << "Check quantified formula " << q << "..."
+                         << std::endl;
+    Node cel = getCounterexampleLiteral(q);
+    bool value;
+    if (d_qstate.getValuation().hasSatValue(cel, value))
+    {
+      Trace("cegqi-debug") << "...CE Literal has value " << value << std::endl;
+      if (!value)
+      {
+        if (d_qstate.getValuation().isDecision(cel))
+        {
+          Trace("cegqi-warn")
+              << "CBQI WARNING: Bad decision on CE Literal." << std::endl;
         }
         else
         {
-          Trace("cegqi-debug")
-              << "...CE Literal does not have value " << std::endl;
+          Trace("cegqi") << "Inactive : " << q << std::endl;
+          fm->setQuantifierActive(q, false);
+          d_cbqi_set_quant_inactive = true;
+          d_active_quant.erase(q);
         }
       }
+    }
+    else
+    {
+      Trace("cegqi-debug") << "...CE Literal does not have value " << std::endl;
+    }
+  }
+
+  // A suggested instance is never grounds for declaring a formula
+  // satisfied. Fall back for every unresolved formula when search stalls.
+  if (!advanced && !d_qstate.isInConflict())
+  {
+    for (Node q : deferred)
+    {
+      registerCbqiLemma(q);
     }
   }
 
@@ -593,19 +764,8 @@ void InstStrategyCegqi::preRegisterQuantifier(Node q)
       // will process using nested quantifier elimination
       return;
     }
-    // Probe only the first closed, nested LRA obligation before any
-    // counterexample lemmas have been issued. Do not add a lemma from
-    // the subsolver. The negative polarity still uses normal skolemization.
-    const LogicInfo& logic = d_qstate.getLogicInfo();
-    if (d_validated.empty() && d_added_cbqi_lemma.empty()
-        && !options().base.incrementalSolving
-        && !options().quantifiers.cegqiNestedQEWasSetByUser
-        && logic.isPure(THEORY_ARITH) && logic.isLinear()
-        && !logic.areIntegersUsed() && logic.areRealsUsed()
-        && NestedQe::hasNestedQuantification(q)
-        && EarlyLra(d_env).check(q))
+    if (LraStrategy::eligible(d_env, q))
     {
-      d_validated.insert(q);
       return;
     }
     // register the cbqi lemma
