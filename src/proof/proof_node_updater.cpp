@@ -268,7 +268,9 @@ void ProofNodeUpdater::preSimplify(std::shared_ptr<ProofNode> cur)
           {
             const std::vector<std::shared_ptr<ProofNode>>& cc =
                 children[0]->getChildren();
-            if (i < cc.size())
+            // The i-th premise proves the conclusion of cur, unless the
+            // AND_INTRO has a single premise, which proves the AND itself.
+            if (i < cc.size() && cc[i]->getResult() == cur->getResult())
             {
               Trace("pfu-pre-simplify")
                   << "Pre-simplify AND_ELIM over AND_INTRO" << std::endl;
@@ -353,12 +355,16 @@ void ProofNodeUpdater::preSimplify(std::shared_ptr<ProofNode> cur)
         }
       } while (!toProcess.empty());
     }
-    if (toMerge != nullptr && toMerge != cur)
+    // We stop if there is nothing to merge, or if merging toMerge does not
+    // change cur, since we would find the same toMerge again otherwise. The
+    // latter is the case if toMerge is cur, or if the update fails, which it
+    // does if toMerge does not prove the same fact as cur.
+    if (toMerge == nullptr || toMerge == cur
+        || !d_env.getProofNodeManager()->updateNode(cur.get(), toMerge.get()))
     {
-      ProofNodeManager* pnm = d_env.getProofNodeManager();
-      pnm->updateNode(cur.get(), toMerge.get());
+      break;
     }
-  } while (toMerge != nullptr);
+  } while (true);
 }
 
 bool ProofNodeUpdater::updateProofNode(std::shared_ptr<ProofNode> cur,

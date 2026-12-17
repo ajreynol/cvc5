@@ -18,6 +18,7 @@
 #include "proof/proof_node_manager.h"
 #include "proof/proof_node_updater.h"
 #include "test_smt.h"
+#include "util/rational.h"
 
 namespace cvc5::internal {
 namespace test {
@@ -133,6 +134,54 @@ TEST_F(TestProofBlackProofNodeUpdater, merge_child_with_same_conclusion)
     expr::getFreeAssumptions(pf.get(), assumptions);
     ASSERT_TRUE(assumptions.empty());
   }
+}
+
+TEST_F(TestProofBlackProofNodeUpdater, and_elim_over_unary_and_intro)
+{
+  // AND_INTRO with one premise concludes that premise, here (and a b). The
+  // premise of the AND_INTRO does not prove the conclusion a of the AND_ELIM,
+  // so pre-simplification cannot replace the AND_ELIM by it.
+  Node ab = d_nodeManager->mkNode(Kind::AND, d_a, d_b);
+  Node zero = d_nodeManager->mkConstInt(Rational(0));
+  for (bool merge : {false, true})
+  {
+    std::shared_ptr<ProofNode> pab = d_pnm->mkAssume(ab);
+    std::shared_ptr<ProofNode> intro =
+        d_pnm->mkNode(ProofRule::AND_INTRO, {pab}, {}, ab);
+    std::shared_ptr<ProofNode> pf =
+        d_pnm->mkNode(ProofRule::AND_ELIM, {intro}, {zero}, d_a);
+    ProofNodeUpdaterCallback cb;
+    ProofNodeUpdater pnu(d_slvEngine->getEnv(), cb, merge);
+    pnu.process(pf);
+    ASSERT_EQ(pf->getRule(), ProofRule::AND_ELIM);
+    ASSERT_EQ(pf->getResult(), d_a);
+    ASSERT_EQ(pf->getChildren().size(), 1u);
+    ASSERT_EQ(pf->getChildren()[0]->getResult(), ab);
+    ASSERT_TRUE(isAcyclic(pf.get()));
+    std::vector<Node> assumptions;
+    expr::getFreeAssumptions(pf.get(), assumptions);
+    ASSERT_EQ(assumptions, std::vector<Node>{ab});
+  }
+}
+
+TEST_F(TestProofBlackProofNodeUpdater, and_elim_over_and_intro)
+{
+  // When merging subproofs, (AND_ELIM 1 (AND_INTRO (ASSUME a) (ASSUME b))) is
+  // simplified to (ASSUME b).
+  Node ab = d_nodeManager->mkNode(Kind::AND, d_a, d_b);
+  Node one = d_nodeManager->mkConstInt(Rational(1));
+  std::shared_ptr<ProofNode> intro =
+      d_pnm->mkNode(ProofRule::AND_INTRO,
+                    {d_pnm->mkAssume(d_a), d_pnm->mkAssume(d_b)},
+                    {},
+                    ab);
+  std::shared_ptr<ProofNode> pf =
+      d_pnm->mkNode(ProofRule::AND_ELIM, {intro}, {one}, d_b);
+  ProofNodeUpdaterCallback cb;
+  ProofNodeUpdater pnu(d_slvEngine->getEnv(), cb, true);
+  pnu.process(pf);
+  ASSERT_EQ(pf->getRule(), ProofRule::ASSUME);
+  ASSERT_EQ(pf->getResult(), d_b);
 }
 
 }  // namespace test
