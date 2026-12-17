@@ -328,14 +328,15 @@ Kind IllegalChecker::checkInternal(TNode n)
       {
         return k;
       }
-      else if (cur.isVar())
-      {
-        // check its type
-        TypeNode tn = cur.getType();
-        expr::getComponentTypes(tn, allTypes);
-      }
+      // Check the type of every term, not only of variables, since an illegal
+      // type may also occur e.g. in the element type of a sequence constant,
+      // as in (seq.len (as seq.empty (Seq RoundingMode))).
+      expr::getComponentTypes(cur.getType(), allTypes);
       d_visited.insert(cur);
-      if (cur.hasOperator())
+      // The operator of an application of a parameterized kind is a term,
+      // e.g. a function symbol. The operators of other kinds are builtin
+      // operators, which have no type.
+      if (cur.getMetaKind() == kind::metakind::PARAMETERIZED)
       {
         visit.push_back(cur.getOperator());
       }
