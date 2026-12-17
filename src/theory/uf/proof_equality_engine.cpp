@@ -406,9 +406,11 @@ TrustNode ProofEqEngine::ensureProofForFact(Node conc,
   }
   else
   {
+    // Note that we use exp.notNode() instead of exp.negate(), since SCOPE
+    // concludes (not exp) when conc is false, also when exp is a negation.
     formula = exp == d_true
                   ? conc
-                  : (conc == d_false ? exp.negate()
+                  : (conc == d_false ? exp.notNode()
                                      : nm->mkNode(Kind::IMPLIES, exp, conc));
   }
   Trace("pfee-proof") << "pfee::ensureProofForFact: formula is " << formula

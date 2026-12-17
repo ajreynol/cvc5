@@ -204,5 +204,14 @@ TEST_F(TestTheoryBlackUfProofEqualityEngine, unconditional_conflict)
   checkTrustNode(trn, TrustNodeKind::CONFLICT, d_true.notNode());
 }
 
+TEST_F(TestTheoryBlackUfProofEqualityEngine, refuting_lemma)
+{
+  // a lemma concluding false from the unexplained premise (not p)
+  Node np = d_p.notNode();
+  TrustNode trn = d_pfee->assertLemma(
+      d_false, ProofRule::TRUST, {np}, {np}, {d_trustArg, d_false});
+  checkTrustNode(trn, TrustNodeKind::LEMMA, np.notNode());
+}
+
 }  // namespace test
 }  // namespace cvc5::internal
