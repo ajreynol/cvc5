@@ -1327,10 +1327,10 @@ bool BasicRewriteRCons::ensureProofMacroQuantVarElimIneq(CDProof* cdp,
       }
       transEq.push_back(equiv);
     }
-    equiv = bcLhs.eqNode(bcLhsm);
-    cdp->addTheoryRewriteStep(equiv, ProofRewriteRule::QUANT_MERGE_PRENEX);
+    Node equivs = bcLhs.eqNode(bcLhsm);
+    cdp->addTheoryRewriteStep(equivs, ProofRewriteRule::QUANT_MERGE_PRENEX);
     equiv = bcLhsm.eqNode(bcLhs);
-    cdp->addStep(equiv, ProofRule::SYMM, {equiv}, {});
+    cdp->addStep(equiv, ProofRule::SYMM, {equivs}, {});
     transEq.push_back(equiv);
     Node bcRhs = nm->mkNode(Kind::FORALL, eq[1][0], eqBody[1]);
     if (bcRhs != eq[1])

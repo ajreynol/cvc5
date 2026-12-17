@@ -24,7 +24,10 @@
 #include "proof/proof_node_manager.h"
 #include "proof/proof_step_buffer.h"
 #include "proof/trust_node.h"
+#include "rewriter/basic_rewrite_rcons.h"
 #include "test_smt.h"
+#include "theory/rewriter.h"
+#include "util/rational.h"
 
 namespace cvc5::internal {
 namespace test {
@@ -191,6 +194,38 @@ TEST_F(TestProofBlackProofGenerator, eager_conflict_with_premises)
   ASSERT_EQ(t.getKind(), TrustNodeKind::CONFLICT);
   ASSERT_EQ(t.getNode(), conf);
   checkProof(t.toProofNode(), t.getProven(), {});
+}
+
+TEST_F(TestProofBlackProofGenerator, quant_var_elim_ineq_no_auto_symm)
+{
+  NodeManager* nm = d_nodeManager.get();
+  TypeNode intType = nm->integerType();
+  Node x = nm->mkBoundVar("x", intType);
+  Node y = nm->mkBoundVar("y", intType);
+  Node five = nm->mkConstInt(Rational(5));
+  Node zero = nm->mkConstInt(Rational(0));
+  // x can be eliminated from (forall x y. (or (>= x 5) (>= y 0)))
+  Node body = nm->mkNode(
+      Kind::OR, nm->mkNode(Kind::GEQ, x, five), nm->mkNode(Kind::GEQ, y, zero));
+  theory::Rewriter* rr = env().getRewriter();
+  // test with both orders of the bound variables, which determines whether
+  // the variables are reordered
+  for (bool xFirst : {true, false})
+  {
+    Node bvl = xFirst ? nm->mkNode(Kind::BOUND_VAR_LIST, x, y)
+                      : nm->mkNode(Kind::BOUND_VAR_LIST, y, x);
+    Node q = nm->mkNode(Kind::FORALL, bvl, body);
+    Node res =
+        rr->rewriteViaRule(ProofRewriteRule::MACRO_QUANT_VAR_ELIM_INEQ, q);
+    ASSERT_FALSE(res.isNull());
+    Node eq = q.eqNode(res);
+    // a proof without automatic symmetry
+    CDProof cdp(env(), nullptr, "CDProof", false);
+    rewriter::BasicRewriteRCons brc(env());
+    brc.ensureProofForTheoryRewrite(
+        &cdp, ProofRewriteRule::MACRO_QUANT_VAR_ELIM_INEQ, eq);
+    checkProof(cdp.getProofFor(eq), eq, {});
+  }
 }
 
 }  // namespace test
