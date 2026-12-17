@@ -89,10 +89,13 @@ class EarlyLra
       terms.push_back(t.substitute(d_coeffs.begin(), d_coeffs.end(),
                                    model.begin(), model.end()));
     }
-    // The matrix retains the original Boolean structure. Only quantifiers
-    // have been removed. Each universal gets its own fresh constant.
-    Node bad = matrix.substitute(d_vars.begin(), d_vars.end(),
-                                 terms.begin(), terms.end()).negate();
+    // Check the original matrix with the concrete strategy. Each universal
+    // is p - m, with fresh p,m >= 0. Checking every decomposition covers
+    // p = max(x,0), m = max(-x,0), without any sign case splits.
+    Node falsified = matrix.substitute(d_vars.begin(), d_vars.end(),
+                                       terms.begin(), terms.end()).negate();
+    d_domain.push_back(falsified);
+    Node bad = d_nm->mkAnd(d_domain);
     if (expr::hasBoundVar(bad))
     {
       return false;
@@ -120,15 +123,16 @@ class EarlyLra
     auto& row = d_rows[x];
     if (universal)
     {
-      Node u = NodeManager::mkDummySkolem("u", x.getType());
-      d_terms.push_back(u);
-      Node nonneg = d_nm->mkNode(Kind::GEQ, u, d_zero);
+      Node p = NodeManager::mkDummySkolem("p", x.getType());
+      Node m = NodeManager::mkDummySkolem("m", x.getType());
+      d_domain.push_back(d_nm->mkNode(Kind::GEQ, p, d_zero));
+      d_domain.push_back(d_nm->mkNode(Kind::GEQ, m, d_zero));
+      d_terms.push_back(d_nm->mkNode(Kind::SUB, p, m));
       row.resize(d_basis.size());
       row.push_back(d_one);
       row.push_back(d_nm->mkConstReal(Rational(-1)));
-      d_basis.push_back(d_nm->mkNode(Kind::ITE, nonneg, u, d_zero));
-      d_basis.push_back(d_nm->mkNode(
-          Kind::ITE, nonneg, d_zero, d_nm->mkNode(Kind::NEG, u)));
+      d_basis.push_back(p);
+      d_basis.push_back(m);
     }
     else
     {
@@ -225,7 +229,7 @@ class EarlyLra
   Env& d_env;
   NodeManager* d_nm;
   Node d_zero, d_one;
-  std::vector<Node> d_basis, d_coeffs, d_vars, d_terms;
+  std::vector<Node> d_basis, d_coeffs, d_vars, d_terms, d_domain;
   std::map<Node, std::vector<Node>> d_rows;
   std::unordered_set<Node> d_seen;
   size_t d_visits = 0;
