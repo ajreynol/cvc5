@@ -1766,6 +1766,15 @@ lbool Solver::solve_()
         curr_restarts++;
     }
 
+    // A conflict at decision level zero refutes the clauses, whatever the
+    // assumptions. Remember it before the budget check below, which may turn
+    // the answer into l_Undef: the propagation that found the conflict has
+    // emptied the queue, so a later call would not find it again.
+    if (status == l_False && d_conflict.size() == 0)
+    {
+      ok = false;
+    }
+
     if (!withinBudget(Resource::SatConflictStep))
       status = l_Undef;
 
@@ -1781,8 +1790,6 @@ lbool Solver::solve_()
           Trace("minisat") << i << " = " << model[i] << std::endl;
         }
     }
-    else if (status == l_False && d_conflict.size() == 0)
-      ok = false;
 
     return status;
 }

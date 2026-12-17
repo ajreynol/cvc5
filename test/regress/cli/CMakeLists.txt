@@ -1931,6 +1931,7 @@ set(regress_0_tests
   regress0/proofs/unused-def1.smt2
   regress0/proofs/unused-def2.smt2
   regress0/proofs/var-eq-elim-tester-simple.smt2
+  regress0/prop/budget-exit-root-conflict.smt2
   regress0/prop/cadical_bug1.smt2
   regress0/prop/cadical_bug2.smt2
   regress0/prop/cadical_bug3.smt2
