@@ -31,6 +31,7 @@ ProofEqEngine::ProofEqEngine(Env& env, EqualityEngine& ee)
     : EagerProofGenerator(env, env.getUserContext(), "pfee::" + ee.identify()),
       d_ee(ee),
       d_factPg(env, env.getContext()),
+      d_factProofs(env, env.getContext(), "pfee::factProof::" + ee.identify()),
       d_assumpPg(env.getProofNodeManager()),
       d_proof(env,
               nullptr,
@@ -137,14 +138,16 @@ bool ProofEqEngine::assertFact(Node lit, Node exp, ProofStepBuffer& psb)
     // we do not process this fact if it already holds
     return false;
   }
-  // buffer the steps in the fact proof generator
-  const std::vector<std::pair<Node, ProofStep>>& steps = psb.getSteps();
-  for (const std::pair<Node, ProofStep>& step : steps)
-  {
-    d_factPg.addStep(step.first, step.second);
-  }
+  // Add the steps to a proof local to this fact. We do not buffer them in the
+  // fact proof generator d_factPg, since the lazy proof d_proof would only
+  // ask it for the step concluding lit, leaving the conclusions of the other
+  // steps as free assumptions. Registering the other conclusions as lazy
+  // steps of d_proof instead would claim them for all proofs, which may lead
+  // to cyclic or bogus proofs.
+  CDProof* factProof = d_factProofs.allocateProof(nullptr);
+  factProof->addSteps(psb);
   // add lazy step to proof
-  d_proof.addLazyStep(lit, &d_factPg);
+  d_proof.addLazyStep(lit, factProof);
   // second, assert it to the equality engine
   return assertFactInternal(atom, polarity, exp);
 }

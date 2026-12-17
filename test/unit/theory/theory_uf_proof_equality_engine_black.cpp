@@ -173,5 +173,28 @@ TEST_F(TestTheoryBlackUfProofEqualityEngine, diseq_reversed_substitution)
   checkEqProof(*eqp, conc, {deqab, ae, ec, bd});
 }
 
+TEST_F(TestTheoryBlackUfProofEqualityEngine, buffered_fact_helper_step)
+{
+  // (= (f (f a)) (f (f b))) from (= a b), via the helper step
+  // (= (f a) (f b))
+  Node fa = apply(d_f, d_a);
+  Node fb = apply(d_f, d_b);
+  Node ffa = apply(d_f, fa);
+  Node ffb = apply(d_f, fb);
+  Node ab = d_a.eqNode(d_b);
+  Node fab = fa.eqNode(fb);
+  Node ffab = ffa.eqNode(ffb);
+  std::vector<Node> cargs;
+  ProofRule cr = expr::getCongRule(fa, cargs);
+  ProofStepBuffer psb;
+  psb.addStep(cr, {ab}, cargs, fab);
+  psb.addStep(cr, {fab}, cargs, ffab);
+  d_pfee->assertFact(ffab, ab, psb);
+  TrustNode trn = d_pfee->explain(ffab);
+  checkTrustNode(trn,
+                 TrustNodeKind::PROP_EXP,
+                 d_nodeManager->mkNode(Kind::IMPLIES, ab, ffab));
+}
+
 }  // namespace test
 }  // namespace cvc5::internal

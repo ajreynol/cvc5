@@ -24,6 +24,7 @@
 #include "proof/buffered_proof_generator.h"
 #include "proof/eager_proof_generator.h"
 #include "proof/lazy_proof.h"
+#include "proof/proof_set.h"
 #include "smt/env_obj.h"
 
 namespace cvc5::internal {
@@ -282,6 +283,12 @@ class ProofEqEngine : public EagerProofGenerator
   eq::EqualityEngine& d_ee;
   /** The default proof generator (for simple facts) */
   BufferedProofGenerator d_factPg;
+  /**
+   * The proofs of facts that are justified by multiple steps, one proof per
+   * fact. Each holds the steps of a proof step buffer, so that the helper
+   * steps of one fact are not visible to the proofs of other facts.
+   */
+  CDProofSet<CDProof> d_factProofs;
   /** The no-explain proof generator */
   AssumptionProofGenerator d_assumpPg;
   /** common nodes */
