@@ -130,6 +130,8 @@ class InstStrategyCegqi : public QuantifiersModule
   bool d_incomplete_check;
   /** whether we have added cbqi lemma */
   NodeSet d_added_cbqi_lemma;
+  /** Closed LRA sentences satisfied by a validated witness strategy. */
+  std::unordered_set<Node> d_validated;
   /** parent guards */
   std::map<Node, std::vector<Node>> d_parent_quant;
   std::map<Node, std::vector<Node>> d_children_quant;
