@@ -381,13 +381,16 @@ TrustNode ProofEqEngine::ensureProofForFact(Node conc,
   ProofNodeManager* pnm = d_env.getProofNodeManager();
   pf = pnm->mkScope(pfBody, scopeAssumps, true, true);
   // If we have no assumptions, and are proving an explanation for propagation
-  if (scopeAssumps.empty() && tnk == TrustNodeKind::PROP_EXP)
+  // or a conflict
+  if (scopeAssumps.empty()
+      && (tnk == TrustNodeKind::PROP_EXP || tnk == TrustNodeKind::CONFLICT))
   {
     // Must add "true" as an explicit argument. This is to ensure that the
     // propagation F from true proves (=> true F) instead of F, since this is
-    // the form required by TrustNodeKind::PROP_EXP. We do not ensure closed or
-    // minimize here, since we already ensured the proof was closed above, and
-    // we do not want to minimize, or else "true" would be omitted.
+    // the form required by TrustNodeKind::PROP_EXP. Similarly, the conflict
+    // true must be proven as (not true) instead of false. We do not ensure
+    // closed or minimize here, since we already ensured the proof was closed
+    // above, and we do not want to minimize, or else "true" would be omitted.
     scopeAssumps.push_back(nm->mkConst(true));
     pf = pnm->mkScope(pf, scopeAssumps, false);
   }

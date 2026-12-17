@@ -196,5 +196,13 @@ TEST_F(TestTheoryBlackUfProofEqualityEngine, buffered_fact_helper_step)
                  d_nodeManager->mkNode(Kind::IMPLIES, ab, ffab));
 }
 
+TEST_F(TestTheoryBlackUfProofEqualityEngine, unconditional_conflict)
+{
+  // a conflict whose proof of false has no premises
+  TrustNode trn =
+      d_pfee->assertConflict(ProofRule::TRUST, {}, {d_trustArg, d_false});
+  checkTrustNode(trn, TrustNodeKind::CONFLICT, d_true.notNode());
+}
+
 }  // namespace test
 }  // namespace cvc5::internal
