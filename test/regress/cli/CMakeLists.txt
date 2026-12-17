@@ -1500,6 +1500,7 @@ set(regress_0_tests
   regress0/options/safe-proof-granularity.smt2
   regress0/options/safe-rcons-limit.smt2
   regress0/options/safe-set-complement.smt2
+  regress0/options/safe-set-comprehension.smt2
   regress0/options/safe-tuple-project.smt2
   regress0/options/set-after-init.smt2
   regress0/options/set-and-get-options.smt2

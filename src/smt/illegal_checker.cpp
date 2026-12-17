@@ -109,12 +109,14 @@ IllegalChecker::IllegalChecker(Env& e)
     // guard against them here in restricted modes since the check in the
     // theory solver is not applied if they are eliminated by rewriting
     // beforehand, e.g. set complement is rewritten to a set difference with
-    // the universe set, which is a trusted step.
+    // the universe set, which is a trusted step. Likewise, set comprehensions
+    // may be eliminated by rewriting or by substitution.
     if (!options().sets.setsExp
         && options().base.safeMode != options::SafeMode::UNRESTRICTED)
     {
       d_illegalKinds.insert(Kind::SET_COMPLEMENT);
       d_illegalKinds.insert(Kind::SET_UNIVERSE);
+      d_illegalKinds.insert(Kind::SET_COMPREHENSION);
     }
     if (!options().sets.relsExp)
     {
