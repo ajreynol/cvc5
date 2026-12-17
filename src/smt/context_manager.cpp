@@ -85,7 +85,7 @@ void ContextManager::cleanup()
 void ContextManager::userPush()
 {
   // notify the state
-  d_state.notifyUserPop();
+  d_state.notifyUserPush();
 
   d_userLevels.push_back(userContext()->getLevel());
   internalPush();
@@ -96,7 +96,7 @@ void ContextManager::userPush()
 void ContextManager::userPop()
 {
   // notify the state
-  d_state.notifyUserPush();
+  d_state.notifyUserPop();
 
   if (d_userLevels.size() == 0)
   {

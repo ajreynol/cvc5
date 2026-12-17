@@ -11,6 +11,8 @@
  */
 
 #include "base/configuration.h"
+#include "base/modal_exception.h"
+#include "smt/solver_engine.h"
 #include "test_api.h"
 
 namespace cvc5::internal {
@@ -48,6 +50,34 @@ TEST_F(TestApiWhiteSolver, getOp)
             Op(d_solver->getTermManager().d_nm, Kind::APPLY_CONSTRUCTOR));
   ASSERT_EQ(listhead.getOp(),
             Op(d_solver->getTermManager().d_nm, Kind::APPLY_SELECTOR));
+}
+
+TEST_F(TestApiWhiteSolver, pushPopNotIncremental)
+{
+  // The API refuses push and pop without incremental solving before calling
+  // the solver engine, which must also refuse them, naming the right command.
+  d_solver->setOption("incremental", "false");
+  internal::SolverEngine* slv = d_solver->d_slv.get();
+  try
+  {
+    slv->push();
+    FAIL() << "push succeeded without incremental solving";
+  }
+  catch (const internal::ModalException& e)
+  {
+    ASSERT_NE(e.getMessage().find("Cannot push"), std::string::npos)
+        << e.getMessage();
+  }
+  try
+  {
+    slv->pop();
+    FAIL() << "pop succeeded without incremental solving";
+  }
+  catch (const internal::ModalException& e)
+  {
+    ASSERT_NE(e.getMessage().find("Cannot pop"), std::string::npos)
+        << e.getMessage();
+  }
 }
 
 }  // namespace test
