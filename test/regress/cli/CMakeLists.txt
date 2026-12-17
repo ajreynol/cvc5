@@ -711,6 +711,7 @@ set(regress_0_tests
   regress0/bv/issue9519.smt2
   regress0/bv/issue10057.smt2
   regress0/bv/issue10796-invalid-post-assert-logic-string.smt2
+  regress0/bv/issue11397.smt2
   regress0/bv/issue12336-xor-simp.smt2
   regress0/bv/issue12336-xor-simp-s.smt2
   regress0/bv/issue13039.smt2
@@ -1073,6 +1074,7 @@ set(regress_0_tests
   regress0/fp/issue8950-9162-9662-afp-model.smt2
   regress0/fp/issue8950-select-distinct-afp-model.smt2
   regress0/fp/issue7858-1.smt2
+  regress0/fp/issue7858-2.smt2
   regress0/fp/issue9078-1.smt2
   regress0/fp/issue9078-2.smt2
   regress0/fp/issue9078-3.smt2
@@ -1087,12 +1089,14 @@ set(regress_0_tests
   regress0/fp/issue9972.smt2
   regress0/fp/issue9972-2.smt2
   regress0/fp/issue11139.smt2
+  regress0/fp/issue11165.smt2
   regress0/fp/issue12335.smt2
   regress0/fp/issue12340-from-real-refine.smt2
   regress0/fp/issue12354-from-real-refine.smt2
   regress0/fp/issue12370-from-real-refine.smt2
   regress0/fp/issue12734-1.smt2
   regress0/fp/issue12734-2.smt2
+  regress0/fp/issue12760.smt2
   regress0/fp/issue12780-from-real-refine.smt2
   regress0/fp/issue12867-min-max-zero.smt2
   regress0/fp/issue13133-1.smt2
@@ -1313,6 +1317,7 @@ set(regress_0_tests
   regress0/nl/issue10990-subst-model.smt2
   regress0/nl/issue11080-uf-div-perf.smt2
   regress0/nl/issue11535-mod-mult-factor.smt2
+  regress0/nl/issue11758.smt2
   regress0/nl/issue11901-pow-rewrite-type.smt2
   regress0/nl/issue12239-subtype-elim.smt2
   regress0/nl/issue12408-nl-fm.smt2
@@ -2282,7 +2287,14 @@ set(regress_0_tests
   regress0/sep/skolem_emp.smt2
   regress0/sep/trees-1.smt2
   regress0/sep/wand-crash.smt2
+  regress0/seq/const-seq-ctn-len-ineq-proof.smt2
+  regress0/seq/const-seq-eq-len-proof.smt2
+  regress0/seq/const-seq-eq-prefix-proof.smt2
+  regress0/seq/const-seq-indexof-find-proof.smt2
+  regress0/seq/const-seq-len-concat-proof.smt2
+  regress0/seq/const-seq-replace-find-proof.smt2
   regress0/seq/err1.smt2
+  regress0/seq/i-cycle-proof.smt2
   regress0/seq/intseq.smt2
   regress0/seq/intseq_dt.smt2
   regress0/seq/issue11924-semi-eval-unk.smt2
@@ -2554,6 +2566,7 @@ set(regress_0_tests
   regress0/strings/escchar.smt2
   regress0/strings/eval-leading-zeroes.smt2
   regress0/strings/ext-op-re-eval-simple-test.smt2
+  regress0/strings/f-const-dup-lhs-proof.smt2
   regress0/strings/foreign-theory-rew-simple.smt2
   regress0/strings/from_code.smt2
   regress0/strings/indexof-len-oob.smt2
@@ -2640,6 +2653,8 @@ set(regress_0_tests
   regress0/strings/model-friendly.smt2
   regress0/strings/model001.smt2
   regress0/strings/more-eval-tests.smt2
+  regress0/strings/n-endpoint-eq-proof.smt2
+  regress0/strings/n-endpoint-eq-proof-central.smt2
   regress0/strings/ncontrib-rewrites.smt2
   regress0/strings/nctn-concat.smt2
   regress0/strings/nctn-concat-eq.smt2
@@ -3286,6 +3301,7 @@ set(regress_1_tests
   regress1/bv/issue3776.smt2
   regress1/bv/issue3958.smt2
   regress1/bv/issue9517-conv-arith-deq.smt2
+  regress1/bv/issue10520.smt2
   regress1/bv/min-pp-rewrite-error.smt2
   regress1/bv/proj-issue438-prerewrite-fixed-point-original.smt2
   regress1/bv/unsound1.smt2
@@ -3769,6 +3785,7 @@ set(regress_1_tests
   regress1/quantifiers/inv-conds.smt2
   regress1/quantifiers/is-even.smt2
   regress1/quantifiers/isaplanner-goal20.smt2
+  regress1/quantifiers/issue10313.smt2
   regress1/quantifiers/issue10346-ieval-index-conflict.smt2
   regress1/quantifiers/issue10373-cegqi-abs.smt2
   regress1/quantifiers/issue12323-quant-rewrite-body.smt2
@@ -3835,6 +3852,7 @@ set(regress_1_tests
   regress1/quantifiers/issue8517-exp-exp.smt2
   regress1/quantifiers/issue8520-cegqi-nl-cov.smt2
   regress1/quantifiers/issue8572-sygus-inst-ic-purify.smt2
+  regress1/quantifiers/issue8736.smt2
   regress1/quantifiers/issue8881-rd-types.smt2
   regress1/quantifiers/issue9545-mini-agg.smt2
   regress1/quantifiers/issue993.smt2
@@ -4165,6 +4183,7 @@ set(regress_1_tests
   regress1/strings/issue10058.smt2
   regress1/strings/issue10195.smt2
   regress1/strings/issue10196.smt2
+  regress1/strings/issue11010.smt2
   regress1/strings/issue1105.smt2
   regress1/strings/issue12147-idof-same.smt2
   regress1/strings/issue1684-regex.smt2
@@ -5049,19 +5068,26 @@ foreach(tester ${testers})
     DEPENDS build-regress)
 endforeach()
 
-# The cpc-logos tester requires a safe build, since Logos only supports the
+# The cpc-kairos tester requires a safe build, since Kairos only supports the
 # fragment of CPC that is used in safe mode. The target is added in any case,
 # so that invoking it in a non-safe build reports why it is not available
 # instead of checking nothing.
+#
+# Kairos checks the CPC of the Logos commit it is pinned to, so its verdicts
+# are only meaningful if that is the Logos commit cvc5 is pinned to. The target
+# checks this before running any regression, so that a mismatch is reported
+# once instead of as a failure of every regression.
 if(ENABLE_SAFE_MODE)
-  add_custom_target(regress-cpc-logos
-    COMMAND ${CMAKE_COMMAND} -E env RUN_REGRESSION_ARGS='--tester cpc-logos'
+  add_custom_target(regress-cpc-kairos
+    COMMAND bash ${PROJECT_SOURCE_DIR}/contrib/get-kairos-checker --check
+      ${PROJECT_SOURCE_DIR}/deps/bin/kairos
+    COMMAND ${CMAKE_COMMAND} -E env RUN_REGRESSION_ARGS='--tester cpc-kairos'
       ctest --output-on-failure -L "regress[0-2]" -j${CTEST_NTHREADS} $$ARGS
     DEPENDS build-regress)
 else()
-  add_custom_target(regress-cpc-logos
+  add_custom_target(regress-cpc-kairos
     COMMAND ${CMAKE_COMMAND} -E echo
-      "Error: target regress-cpc-logos requires a safe build of cvc5, configure with ./configure.sh safe-mode"
+      "Error: target regress-cpc-kairos requires a safe build of cvc5, configure with ./configure.sh safe-mode"
     COMMAND ${CMAKE_COMMAND} -E false)
 endif()
 
@@ -5129,7 +5155,7 @@ macro(cvc5_add_regression_test level file)
     --carcara-binary ${PROJECT_SOURCE_DIR}/deps/bin/carcara
     --carcara-rare ${PROJECT_SOURCE_DIR}/proofs/alethe/rewrites.eo
     --ethos-binary ${PROJECT_SOURCE_DIR}/deps/bin/ethos
-    --logos-binary ${PROJECT_SOURCE_DIR}/deps/bin/logos
+    --kairos-binary ${PROJECT_SOURCE_DIR}/deps/bin/kairos
     --cpc-sig-dir ${PROJECT_SOURCE_DIR}/proofs/eo
     --cvc5-config-cache ${cvc5_config_cache}
     ${wrapper}
