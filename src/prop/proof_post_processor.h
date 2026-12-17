@@ -49,8 +49,10 @@ class ProofPostprocessCallback : protected EnvObj,
    * For this callback a proof node is updatable if it's an assumption for which
    * the proof cnf straem has a proof. However if the proof node is blocked
    * (which is the case for proof nodes introduced into the proof cnf stream's
-   * proof via expansion of its generators) then traversal is the proof node is
-   * cancelled, i.e., continueUpdate is set to false.
+   * proof via expansion of its generators, and for the proof nodes that this
+   * callback updated to such proofs) then traversal is the proof node is
+   * cancelled, i.e., continueUpdate is set to false. If pn is updatable, it is
+   * blocked, since it will be updated to a proof from the proof cnf stream.
    */
   bool shouldUpdate(std::shared_ptr<ProofNode> pn,
                     const std::vector<Node>& fa,
@@ -92,9 +94,12 @@ class ProofPostprocessCallback : protected EnvObj,
   LazyCDProof* d_pg;
   /** Blocked proofs.
    *
-   * These are proof nodes added to this class by external generators. */
-  context::CDHashSet<std::shared_ptr<ProofNode>, ProofNodeHashFunction>
-      d_blocked;
+   * These are proof nodes added to this class by external generators, and the
+   * proof nodes that this callback updated to them. They are hashed by their
+   * identity rather than by their content (as ProofNodeHashFunction does),
+   * since a proof node may be updated in place after it is blocked.
+   */
+  context::CDHashSet<std::shared_ptr<ProofNode>> d_blocked;
   //---------------------------------reset at the begining of each update
   /** Mapping assumptions to their proof from cnf transformation */
   std::map<Node, std::shared_ptr<ProofNode> > d_assumpToProof;

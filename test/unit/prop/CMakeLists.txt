@@ -13,6 +13,7 @@
 # Add unit tests.
 cvc5_add_unit_test_white(cnf_stream_white prop)
 cvc5_add_unit_test_white(cadical_propagator_white prop)
+cvc5_add_unit_test_black(prop_proof_post_processor_black prop)
 # The propagator test includes CaDiCaL headers and constructs a CaDiCaL::Solver
 # directly. The cvc5 library only exposes CaDiCaL privately, so link the CaDiCaL
 # target explicitly to get its include directories and symbols.

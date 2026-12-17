@@ -50,6 +50,17 @@ bool ProofPostprocessCallback::shouldUpdate(
     continueUpdate = false;
     result = false;
   }
+  else if (result)
+  {
+    // The update method always succeeds, after which the proof node updater
+    // updates pn in place to the proof of its fact from the proof cnf stream,
+    // which update blocks. However pn is a different proof node, with the same
+    // children as that proof. We block pn as well, since otherwise running
+    // this post processor again on a proof containing pn would traverse the
+    // children of pn, and update the assumptions of the proof from the proof
+    // cnf stream in place, which may be shared with other proofs.
+    addBlocked(pn);
+  }
   return result;
 }
 
