@@ -495,7 +495,12 @@ void ProofNodeUpdater::runFinalize(
       }
       Node cpres = cp->getResult();
       itr = resCache.find(cpres);
-      if (itr != resCache.end() && itr->second != cp)
+      // We do not replace a child that proves the same fact as cur by cur,
+      // which is the representative of that fact if cur has no free
+      // assumptions. Doing so would make cur its own child. This may happen
+      // if cur was updated to a proof whose child proves the same fact, e.g.
+      // a SCOPE without assumptions.
+      if (itr != resCache.end() && itr->second != cp && itr->second != cur)
       {
         newChildren.emplace_back(itr->second);
         childChanged = true;
