@@ -16,6 +16,8 @@
 #define CVC5__THEORY__QUANTIFIERS__INST_MATCH_GENERATOR_H
 
 #include <map>
+#include <utility>
+#include <vector>
 
 #include "expr/node.h"
 #include "theory/quantifiers/ematching/im_generator.h"
@@ -240,17 +242,12 @@ class InstMatchGenerator : public IMGenerator
    * of the term.
    */
   std::vector<size_t> d_children_index;
-  /** children types
-   *
-   * If d_match_pattern is an instantiation constant, then this is a singleton
-   * vector containing the variable number of the d_match_pattern itself.
-   * If d_match_patterm is a term of the form f( t1, ..., tn ), then for each
-   * index i, d_children[i] stores the type of node ti is, where:
-   *   >= 0 : variable (indicates its number),
-   *   -1 : ground term,
-   *   -2 : child term.
-   */
-  std::vector<int64_t> d_children_types;
+  /** Indices of ground arguments of d_match_pattern. */
+  std::vector<size_t> d_groundArgs;
+  /** Pairs of (argument index, variable number) for variable arguments. */
+  std::vector<std::pair<size_t, size_t>> d_varArgs;
+  /** Variable number when matching a variable against the entire candidate. */
+  size_t d_varIndex = 0;
   /** The next generator in the linked list
    * that this generator is a part of.
    */

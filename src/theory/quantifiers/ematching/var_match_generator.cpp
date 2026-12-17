@@ -30,7 +30,7 @@ VarMatchGeneratorTermSubs::VarMatchGeneratorTermSubs(Env& env,
       d_subs(subs),
       d_rm_prev(false)
 {
-  d_children_types.push_back(d_var.getAttribute(InstVarNumAttribute()));
+  d_varIndex = d_var.getAttribute(InstVarNumAttribute());
   d_var_type = d_var.getType();
 }
 
@@ -42,7 +42,6 @@ bool VarMatchGeneratorTermSubs::reset(Node eqc)
 
 int VarMatchGeneratorTermSubs::getNextMatch(InstMatch& m)
 {
-  size_t index = d_children_types[0];
   int ret_val = -1;
   if (!d_eq_class.isNull())
   {
@@ -54,8 +53,8 @@ int VarMatchGeneratorTermSubs::getNextMatch(InstMatch& m)
     Trace("var-trigger-matching")
         << "...got " << s << ", " << s.getKind() << std::endl;
     d_eq_class = Node::null();
-    d_rm_prev = m.get(index).isNull();
-    if (!m.set(index, s))
+    d_rm_prev = m.get(d_varIndex).isNull();
+    if (!m.set(d_varIndex, s))
     {
       return -1;
     }
@@ -70,7 +69,7 @@ int VarMatchGeneratorTermSubs::getNextMatch(InstMatch& m)
   }
   if (d_rm_prev)
   {
-    m.reset(index);
+    m.reset(d_varIndex);
     d_rm_prev = false;
   }
   return -1;

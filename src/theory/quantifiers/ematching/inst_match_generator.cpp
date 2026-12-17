@@ -173,8 +173,7 @@ void InstMatchGenerator::initialize(Node q,
   Kind mpk = d_match_pattern.getKind();
   if (mpk == Kind::INST_CONSTANT)
   {
-    d_children_types.push_back(
-        d_match_pattern.getAttribute(InstVarNumAttribute()));
+    d_varIndex = d_match_pattern.getAttribute(InstVarNumAttribute());
   }
   else
   {
@@ -182,32 +181,23 @@ void InstMatchGenerator::initialize(Node q,
     {
       Node pat = d_match_pattern[i];
       Node qa = quantifiers::TermUtil::getInstConstAttr(pat);
+      if (pat.getKind() == Kind::INST_CONSTANT && qa == q)
+      {
+        d_varArgs.emplace_back(i, pat.getAttribute(InstVarNumAttribute()));
+        continue;
+      }
       if (!qa.isNull())
       {
-        if (pat.getKind() == Kind::INST_CONSTANT && qa == q)
+        InstMatchGenerator* cimg =
+            getInstMatchGenerator(d_env, d_tparent, q, pat);
+        if (cimg != nullptr)
         {
-          d_children_types.push_back(pat.getAttribute(InstVarNumAttribute()));
-        }
-        else
-        {
-          InstMatchGenerator* cimg =
-              getInstMatchGenerator(d_env, d_tparent, q, pat);
-          if (cimg)
-          {
-            d_children.push_back(cimg);
-            d_children_index.push_back(i);
-            d_children_types.push_back(-2);
-          }
-          else
-          {
-            d_children_types.push_back(-1);
-          }
+          d_children.push_back(cimg);
+          d_children_index.push_back(i);
+          continue;
         }
       }
-      else
-      {
-        d_children_types.push_back(-1);
-      }
+      d_groundArgs.push_back(i);
     }
   }
 
@@ -304,47 +294,41 @@ int InstMatchGenerator::getMatch(Node t, InstMatch& m)
                            << std::endl;
     return -2;
   }
-  bool success = true;
-  std::vector<int> prev;
-  // if t is null
   Assert(!t.isNull());
   Assert(!quantifiers::TermUtil::hasInstConstAttr(t));
   // notice that t may have a different kind or operator from our match
   // pattern, e.g. for APPLY_SELECTOR triggers.
-  // first, check if ground arguments are not equal, or a match is in conflict
-  Trace("matching-debug2") << "Setting immediate matches..." << std::endl;
-  for (size_t i = 0, size = d_match_pattern.getNumChildren(); i < size; i++)
+  // Check ground arguments first since setting a variable may invoke the
+  // instantiation evaluator.
+  for (size_t i : d_groundArgs)
   {
-    int64_t ct = d_children_types[i];
-    if (ct >= 0)
+    if (!d_qstate.areEqual(d_match_pattern[i], t[i]))
     {
-      Trace("matching-debug2")
-          << "Setting " << ct << " to " << t[i] << "..." << std::endl;
-      bool addToPrev = m.get(ct).isNull();
-      if (!m.set(ct, t[i]))
-      {
-        // match is in conflict
-        Trace("matching-fail")
-            << "Match fail: " << m.get(ct) << " and " << t[i] << std::endl;
-        success = false;
-        break;
-      }
-      else if (addToPrev)
-      {
-        Trace("matching-debug2") << "Success." << std::endl;
-        prev.push_back(ct);
-      }
+      Trace("matching-fail") << "Match fail arg: " << d_match_pattern[i]
+                             << " and " << t[i] << std::endl;
+      return -1;
     }
-    else if (ct == -1)
+  }
+  bool success = true;
+  std::vector<size_t> prev;
+  Trace("matching-debug2") << "Setting immediate matches..." << std::endl;
+  for (const auto& [i, v] : d_varArgs)
+  {
+    Trace("matching-debug2")
+        << "Setting " << v << " to " << t[i] << "..." << std::endl;
+    bool addToPrev = m.get(v).isNull();
+    if (!m.set(v, t[i]))
     {
-      if (!d_qstate.areEqual(d_match_pattern[i], t[i]))
-      {
-        Trace("matching-fail") << "Match fail arg: " << d_match_pattern[i]
-                               << " and " << t[i] << std::endl;
-        // ground arguments are not equal
-        success = false;
-        break;
-      }
+      // match is in conflict
+      Trace("matching-fail")
+          << "Match fail: " << m.get(v) << " and " << t[i] << std::endl;
+      success = false;
+      break;
+    }
+    if (addToPrev)
+    {
+      Trace("matching-debug2") << "Success." << std::endl;
+      prev.push_back(v);
     }
   }
   Trace("matching-debug2") << "Done setting immediate matches, success = "
@@ -352,25 +336,22 @@ int InstMatchGenerator::getMatch(Node t, InstMatch& m)
   // for variable matching
   if (d_match_pattern.getKind() == Kind::INST_CONSTANT)
   {
-    bool addToPrev = m.get(d_children_types[0]).isNull();
-    if (!m.set(d_children_types[0], t))
+    bool addToPrev = m.get(d_varIndex).isNull();
+    if (!m.set(d_varIndex, t))
     {
       success = false;
     }
-    else
+    else if (addToPrev)
     {
-      if (addToPrev)
-      {
-        prev.push_back(d_children_types[0]);
-      }
+      prev.push_back(d_varIndex);
     }
   }
   // for relational matching
-  if (!d_eq_class_rel.isNull()
+  if (success && !d_eq_class_rel.isNull()
       && d_eq_class_rel.getKind() == Kind::INST_CONSTANT)
   {
     NodeManager* nm = nodeManager();
-    int v = d_eq_class_rel.getAttribute(InstVarNumAttribute());
+    size_t v = d_eq_class_rel.getAttribute(InstVarNumAttribute());
     // also must fit match to equivalence class
     bool pol = d_pattern.getKind() != Kind::NOT;
     Node pat = d_pattern.getKind() == Kind::NOT ? d_pattern[0] : d_pattern;
@@ -448,7 +429,7 @@ int InstMatchGenerator::getMatch(Node t, InstMatch& m)
   }
   if (ret_val < 0)
   {
-    for (int& pv : prev)
+    for (size_t pv : prev)
     {
       m.reset(pv);
     }
