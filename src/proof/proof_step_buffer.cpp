@@ -148,7 +148,19 @@ void ProofStepBuffer::popStep()
   {
     if (d_ensureUnique)
     {
-      d_allSteps.erase(d_steps.back().first);
+      const Node& conc = d_steps.back().first;
+      d_allSteps.erase(conc);
+      // also remove the symmetric fact, which was added in addStep. No other
+      // step has the symmetric fact as its conclusion, since it would have
+      // been discarded as a duplicate.
+      if (d_autoSym)
+      {
+        Node sconc = CDProof::getSymmFact(conc);
+        if (!sconc.isNull())
+        {
+          d_allSteps.erase(sconc);
+        }
+      }
     }
     d_steps.pop_back();
   }
