@@ -371,13 +371,10 @@ CRef Solver::reason(Var x) {
       {
         continue;
       }
-      // Ignore zero level literals
-      if (level(var(explanation[i])) == 0
-          && user_level(var(explanation[i]) == 0))
-      {
-        continue;
-      }
-      // Keep this literal
+      // Keep this literal, even if it is false at level zero: the proof
+      // manager registers the explanation as a clause with all its literals
+      // (see PropPfManager::notifyExplainedPropagation), and addClause_ keeps
+      // such literals for proofs and unsat cores too.
       prev = explanation[j++] = explanation[i];
     }
     explanation.shrink(i - j);
