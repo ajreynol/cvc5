@@ -114,6 +114,25 @@ TrustNode EagerProofGenerator::mkTrustNode(Node conc,
   }
   // otherwise, we use CDProof + SCOPE
   CDProof cdp(d_env);
+  if (isConflict)
+  {
+    // The rule proves (not conc) from exp, hence (and exp conc) is a
+    // conflict. We prove false from exp and conc by
+    //   CONTRA(conc, (not conc))
+    // and close the proof over exp and conc.
+    Node nconc = conc.notNode();
+    Node fnode = nodeManager()->mkConst(false);
+    cdp.addStep(nconc, id, exp, args);
+    cdp.addStep(fnode, ProofRule::CONTRA, {conc, nconc}, {});
+    std::vector<Node> assumps(exp.begin(), exp.end());
+    assumps.push_back(conc);
+    std::shared_ptr<ProofNode> pf = cdp.getProofFor(fnode);
+    std::shared_ptr<ProofNode> pfs =
+        pnm->mkNode(ProofRule::SCOPE, {pf}, assumps);
+    // pfs proves (not (and exp conc)), its conflict is (and exp conc)
+    Assert(pfs->getResult().getKind() == Kind::NOT);
+    return mkTrustNode(pfs->getResult()[0], pfs, true);
+  }
   cdp.addStep(conc, id, exp, args);
   std::shared_ptr<ProofNode> pf = cdp.getProofFor(conc);
   // We use mkNode instead of mkScope, since there is no reason to check

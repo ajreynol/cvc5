@@ -128,7 +128,9 @@ class EagerProofGenerator : protected EnvObj, public ProofGenerator
    * @param isConflict Whether the returned trust node is a conflict (otherwise
    * it is a lemma),
    * @return The trust node corresponding to the fact that this generator has
-   * a proof of (exp => conc), or of conc if exp is empty.
+   * a proof of (exp => conc), or of conc if exp is empty. If isConflict is
+   * true, the rule concludes (not conc) and this is the conflict trust node
+   * for (and exp conc), or for conc if exp is empty.
    */
   TrustNode mkTrustNode(Node conc,
                         ProofRule id,
@@ -146,7 +148,9 @@ class EagerProofGenerator : protected EnvObj, public ProofGenerator
    * @param isConflict Whether the returned trust node is a conflict (otherwise
    * it is a lemma),
    * @return The trust node corresponding to the fact that this generator has
-   * a proof of (exp => conc), or of conc if exp is empty.
+   * a proof of (exp => conc), or of conc if exp is empty. If isConflict is
+   * true, the rule concludes (not conc) and this is the conflict trust node
+   * for (and exp conc), or for conc if exp is empty.
    */
   TrustNode mkTrustNodeTrusted(Node conc,
                                TrustId id,

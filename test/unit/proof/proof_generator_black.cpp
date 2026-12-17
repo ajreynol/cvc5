@@ -16,12 +16,14 @@
 #include "context/context.h"
 #include "expr/node_manager.h"
 #include "proof/buffered_proof_generator.h"
+#include "proof/eager_proof_generator.h"
 #include "proof/proof.h"
 #include "proof/proof_checker.h"
 #include "proof/proof_node.h"
 #include "proof/proof_node_algorithm.h"
 #include "proof/proof_node_manager.h"
 #include "proof/proof_step_buffer.h"
+#include "proof/trust_node.h"
 #include "test_smt.h"
 
 namespace cvc5::internal {
@@ -155,6 +157,40 @@ TEST_F(TestProofBlackProofGenerator, buffered_generator_symmetric_request)
   ASSERT_FALSE(bpg.hasProofFor(zx));
   ASSERT_EQ(bpg.getProofFor(zx), nullptr);
   checkProof(bpg.getProofFor(xz), xz, {xy, yz});
+}
+
+TEST_F(TestProofBlackProofGenerator, eager_conflict_with_premises)
+{
+  NodeManager* nm = d_nodeManager.get();
+  EagerProofGenerator epg(env());
+  // q proves (not p) by a trusted step, hence (and q p) is a conflict
+  TrustNode t =
+      epg.mkTrustNodeTrusted(d_p, TrustId::THEORY_LEMMA, {d_q}, {}, true);
+  ASSERT_EQ(t.getKind(), TrustNodeKind::CONFLICT);
+  ASSERT_EQ(t.getNode(), nm->mkAnd(std::vector<Node>{d_q, d_p}));
+  checkProof(t.toProofNode(), t.getProven(), {});
+  // p and (=> p (not q)) prove (not q) by modus ponens, hence
+  // (and p (=> p (not q)) q) is a conflict
+  Node imp = nm->mkNode(Kind::IMPLIES, d_p, d_q.notNode());
+  t = epg.mkTrustNode(d_q, ProofRule::MODUS_PONENS, {d_p, imp}, {}, true);
+  ASSERT_EQ(t.getKind(), TrustNodeKind::CONFLICT);
+  ASSERT_EQ(t.getNode(), nm->mkAnd(std::vector<Node>{d_p, imp, d_q}));
+  checkProof(t.toProofNode(), t.getProven(), {});
+  // the same step, as a lemma
+  t = epg.mkTrustNode(
+      d_q.notNode(), ProofRule::MODUS_PONENS, {d_p, imp}, {}, false);
+  ASSERT_EQ(t.getKind(), TrustNodeKind::LEMMA);
+  ASSERT_EQ(t.getNode(),
+            nm->mkNode(Kind::IMPLIES,
+                       nm->mkAnd(std::vector<Node>{d_p, imp}),
+                       d_q.notNode()));
+  checkProof(t.toProofNode(), t.getProven(), {});
+  // a conflict without premises
+  Node conf = nm->mkAnd(std::vector<Node>{d_p, d_q});
+  t = epg.mkTrustNodeTrusted(conf, TrustId::THEORY_LEMMA, {}, {}, true);
+  ASSERT_EQ(t.getKind(), TrustNodeKind::CONFLICT);
+  ASSERT_EQ(t.getNode(), conf);
+  checkProof(t.toProofNode(), t.getProven(), {});
 }
 
 }  // namespace test
