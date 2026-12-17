@@ -583,14 +583,25 @@ bool InstStrategyCegqi::processNestedQe(Node q, bool isPreregister)
   {
     if (!options().quantifiers.cegqiNestedQE)
     {
-      // Eliminate a narrow alternating prefix. Keep ordinary CEGQI when
-      // the outer or next block is wide, or the body branches.
-      std::unordered_set<Node> inner;
-      if (q[0].getNumChildren() != 1
-          || !NestedQe::getNestedQuantification(q, inner)
-          || inner.size() != 1 || (*inner.begin())[0].getNumChildren() != 1)
+      // Reserve nested elimination for at least three consecutive
+      // singleton blocks. Use ordinary CEGQI for shorter prefixes.
+      Node current = q;
+      for (unsigned i = 0; i < 3; ++i)
       {
-        return false;
+        if (current[0].getNumChildren() != 1)
+        {
+          return false;
+        }
+        if (i < 2)
+        {
+          std::unordered_set<Node> inner;
+          if (!NestedQe::getNestedQuantification(current, inner)
+              || inner.size() != 1)
+          {
+            return false;
+          }
+          current = *inner.begin();
+        }
       }
     }
     if (isPreregister)
