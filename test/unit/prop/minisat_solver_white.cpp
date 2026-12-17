@@ -59,6 +59,19 @@ class TestPropWhiteMinisatSolver : public TestSmtNoFinishInit
     ASSERT_TRUE(d_solver->addClause(~mkLit(p), ~mkLit(q), false, id));
   }
 
+  /** Is every variable in the decision heap a variable of the solver? */
+  bool heapHasOnlyLiveVars()
+  {
+    for (int i = 0, size = d_solver->order_heap.size(); i < size; ++i)
+    {
+      if (d_solver->order_heap[i] >= d_solver->nVars())
+      {
+        return false;
+      }
+    }
+    return true;
+  }
+
   std::unique_ptr<context::Context> d_context;
   std::unique_ptr<Solver> d_solver;
 };
@@ -79,6 +92,44 @@ TEST_F(TestPropWhiteMinisatSolver, root_conflict_survives_budget_exit)
   ASSERT_EQ(d_solver->solve(), l_False);
 }
 
+TEST_F(TestPropWhiteMinisatSolver, limited_retry_then_pop_and_reuse)
+{
+  Var a = d_solver->newVar();
+  Var b = d_solver->newVar();
+  ClauseId id = ClauseIdUndef;
+  ASSERT_TRUE(d_solver->addClause(mkLit(a), mkLit(b), false, id));
+  int levelZeroVars = d_solver->nVars();
+
+  d_solver->push();
+  Var p = d_solver->newVar();
+  Var q = d_solver->newVar();
+  addUnsatClauses(p, q);
+  d_solver->setConfBudget(2);
+  vec<Lit> noAssumptions;
+  ASSERT_EQ(d_solver->solveLimited(noAssumptions), l_Undef);
+  // The unrestricted retry must still see the conflict at level zero.
+  ASSERT_EQ(d_solver->solve(), l_False);
+  d_solver->pop();
+
+  // The pop retires p and q, and restores the solver.
+  ASSERT_TRUE(d_solver->okay());
+  ASSERT_EQ(d_solver->nVars(), levelZeroVars);
+  ASSERT_TRUE(heapHasOnlyLiveVars());
+
+  // New variables reuse the indices of p and q.
+  Var r = d_solver->newVar();
+  Var t = d_solver->newVar();
+  ASSERT_EQ(r, p);
+  ASSERT_EQ(t, q);
+  ASSERT_TRUE(d_solver->addClause(mkLit(r), false, id));
+  ASSERT_TRUE(d_solver->addClause(~mkLit(r), mkLit(t), false, id));
+  ASSERT_EQ(d_solver->solve(), l_True);
+  ASSERT_EQ(d_solver->modelValue(mkLit(r)), l_True);
+  ASSERT_EQ(d_solver->modelValue(mkLit(t)), l_True);
+  ASSERT_TRUE(d_solver->modelValue(mkLit(a)) == l_True
+              || d_solver->modelValue(mkLit(b)) == l_True);
+}
+
 TEST_F(TestPropWhiteMinisatSolver, backtracked_literal_is_not_decision)
 {
   Var p = d_solver->newVar();
@@ -89,6 +140,36 @@ TEST_F(TestPropWhiteMinisatSolver, backtracked_literal_is_not_decision)
   d_solver->cancelUntil(0);
   ASSERT_EQ(d_solver->value(p), l_Undef);
   ASSERT_FALSE(d_solver->isDecision(p));
+}
+
+TEST_F(TestPropWhiteMinisatSolver, pop_removes_retired_vars_from_heap)
+{
+  // Variables 2 and 3 (after the constants true and false) stay, variables
+  // 4 and 5 are retired by the pop.
+  Var v2 = d_solver->newVar();
+  Var v3 = d_solver->newVar();
+  d_solver->varBumpActivity(v2, 3);
+  d_solver->varBumpActivity(v3, 5);
+  d_solver->push();
+  Var v4 = d_solver->newVar();
+  Var v5 = d_solver->newVar();
+  d_solver->varBumpActivity(v4, 7);
+  d_solver->varBumpActivity(v5, 100);
+  d_solver->pop();
+  ASSERT_EQ(d_solver->nVars(), v4);
+  ASSERT_TRUE(heapHasOnlyLiveVars());
+
+  // New variables reuse the retired indices, with activity zero, so they come
+  // last in the order of decisions.
+  ASSERT_EQ(d_solver->newVar(), v4);
+  ASSERT_EQ(d_solver->newVar(), v5);
+  ASSERT_EQ(d_solver->order_heap.size(), 4);
+  ASSERT_EQ(d_solver->order_heap.removeMin(), v3);
+  ASSERT_EQ(d_solver->order_heap.removeMin(), v2);
+  Var x = d_solver->order_heap.removeMin();
+  Var y = d_solver->order_heap.removeMin();
+  ASSERT_TRUE((x == v4 && y == v5) || (x == v5 && y == v4));
+  ASSERT_TRUE(d_solver->order_heap.empty());
 }
 
 }  // namespace test

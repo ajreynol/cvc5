@@ -259,6 +259,22 @@ void Solver::resizeVars(int newSize) {
   if (newSize < nVars()) {
     int shrinkSize = nVars() - newSize;
 
+    // Remove the variables that go from the decision heap. Its order reads
+    // their activities, which go below, and a new variable that reuses the
+    // index of one of them must be inserted with its own activity.
+    vec<Var> kept;
+    for (int i = 0, size = order_heap.size(); i < size; ++i)
+    {
+      if (order_heap[i] < newSize)
+      {
+        kept.push(order_heap[i]);
+      }
+    }
+    if (kept.size() < order_heap.size())
+    {
+      order_heap.build(kept);
+    }
+
     // Resize watches up to the negated last literal
     watches.resizeTo(mkLit(newSize-1, true));
 
