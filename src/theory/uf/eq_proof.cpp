@@ -162,7 +162,7 @@ bool EqProof::expandTransitivityForDisequalities(
   // Check if we are in the substitution case
   Node expansionConclusion;
   std::vector<Node> substPremises;
-  bool inSubstCase = false, substConclusionInReverseOrder = false;
+  bool inSubstCase = false;
   if ((conclusion[0].getKind() == Kind::CONST_BOOLEAN)
       != (conclusion[1].getKind() == Kind::CONST_BOOLEAN))
   {
@@ -206,8 +206,6 @@ bool EqProof::expandTransitivityForDisequalities(
           subs[i].push_back(conclusionTermEq[j]);
           // sub that changes argument
           subs[1 - i].push_back(conclusionTermEq[1 - j]);
-          // wither e.g. (= t1 t2), with sub t1->t3, becomes (= t2 t3)
-          substConclusionInReverseOrder = i != j;
           break;
         }
       }
@@ -273,10 +271,6 @@ bool EqProof::expandTransitivityForDisequalities(
           }
           Assert(subs[i].size() == 2)
               << " did not find term " << subs[i][0] << "\n";
-          // check if argument to be substituted is in the same order in the
-          // conclusion
-          substConclusionInReverseOrder =
-              premiseTermEq[i] != conclusionTermEq[i];
         }
       }
       else
@@ -308,7 +302,6 @@ bool EqProof::expandTransitivityForDisequalities(
             // Failed. So flip sub and try again
             subs[0][1] = conclusionTermEq[1];
             subs[1][1] = conclusionTermEq[0];
-            substConclusionInReverseOrder = false;
             continue;
           }
           // build next chain
@@ -449,6 +442,12 @@ bool EqProof::expandTransitivityForDisequalities(
   premises.push_back(offendingNode);
   if (inSubstCase)
   {
+    // The substitution turns the equality (= t1 t2) of the premise disequality
+    // into substEq. It may be the reverse of the equality in the conclusion,
+    // depending on which argument of the conclusion each substitution maps to.
+    Node substEq =
+        nm->mkNode(Kind::EQUAL, substPremises[0][0], substPremises[1][0]);
+    bool substConclusionInReverseOrder = substEq != conclusion[0];
     Trace("eqproof-conv") << (substConclusionInReverseOrder ? " [inverted]"
                                                             : "")
                           << " via subsitution from " << premises[0]
@@ -471,10 +470,7 @@ bool EqProof::expandTransitivityForDisequalities(
     //                   (= (= t3 t4) false)
     //
     // where note that the SYMM steps are implicitly added by CDProof.
-    Node congConclusion = nm->mkNode(
-        Kind::EQUAL,
-        nm->mkNode(Kind::EQUAL, substPremises[0][0], substPremises[1][0]),
-        premises[0][0]);
+    Node congConclusion = nm->mkNode(Kind::EQUAL, substEq, premises[0][0]);
     std::vector<Node> cargs;
     ProofRule rule = expr::getCongRule(congConclusion[0], cargs);
     p->addStep(congConclusion, rule, substPremises, cargs, true);

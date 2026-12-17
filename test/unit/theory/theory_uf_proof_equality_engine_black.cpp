@@ -155,5 +155,23 @@ TEST_F(TestTheoryBlackUfProofEqualityEngine, theory_diseq_false_on_left)
   checkEqProof(*eqp, x.eqNode(y).notNode(), {xeq, yeq});
 }
 
+TEST_F(TestTheoryBlackUfProofEqualityEngine, diseq_reversed_substitution)
+{
+  // (not (= d c)) from (not (= a b)), (= a e), (= e c) and (= b d), where the
+  // substitution turns (= a b) into (= c d)
+  Node deqab = d_a.eqNode(d_b).notNode();
+  Node ae = d_a.eqNode(d_e);
+  Node ec = d_e.eqNode(d_c);
+  Node bd = d_b.eqNode(d_d);
+  Node conc = d_d.eqNode(d_c).notNode();
+  std::shared_ptr<EqProof> eqp = mkEqProof(MERGED_THROUGH_TRANS,
+                                           conc,
+                                           {mkEqAssumption(deqab),
+                                            mkEqAssumption(ae),
+                                            mkEqAssumption(ec),
+                                            mkEqAssumption(bd)});
+  checkEqProof(*eqp, conc, {deqab, ae, ec, bd});
+}
+
 }  // namespace test
 }  // namespace cvc5::internal
