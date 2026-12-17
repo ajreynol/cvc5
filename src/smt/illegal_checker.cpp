@@ -196,10 +196,27 @@ void IllegalChecker::checkAssertions(const Assertions& as)
   }
   catch (...)
   {
-    // The traversal may already have marked parts of this assertion as
-    // visited. Remember the original error until those marks are popped.
+    // Remember the error, which queries report until the illegal assertion is
+    // popped.
     d_illegalAssertionError = std::current_exception();
     throw;
+  }
+}
+
+void IllegalChecker::checkTerm(TNode n)
+{
+  // In unrestricted mode, the remaining illegal kinds (array constants unless
+  // --arrays-exp) and function terms concern solving assertions, not
+  // rewriting or evaluating a term.
+  if (options().base.safeMode == options::SafeMode::UNRESTRICTED)
+  {
+    return;
+  }
+  Trace("illegal-check") << "Check term " << n << std::endl;
+  checkKinds(n, false);
+  if (!logicInfo().isHigherOrder())
+  {
+    checkFunctionTerms(n);
   }
 }
 
@@ -215,41 +232,13 @@ void IllegalChecker::checkAssertionsInternal(const Assertions& as)
   // check illegal kinds here
   const context::CDList<Node>& assertions = as.getAssertionList();
   size_t asize = assertions.size();
-  bool checkKinds = !d_illegalKinds.empty() || !d_illegalTypes.empty();
   // the function definitions, computed lazily
   std::unordered_set<Node> defs;
   for (size_t i = d_assertionIndex.get(); i < asize; ++i)
   {
     Node n = assertions[i];
     Trace("illegal-check") << "Check assertion " << n << std::endl;
-    Kind k = checkKinds ? checkInternal(n) : Kind::UNDEFINED_KIND;
-    if (k != Kind::UNDEFINED_KIND)
-    {
-      std::stringstream ss;
-      ss << "Cannot handle assertion with term of kind " << k
-         << " in this configuration.";
-      // suggested options only in non-safe builds
-#if !defined(CVC5_SAFE_MODE) && !defined(CVC5_STABLE_MODE)
-      if (k == Kind::STORE_ALL)
-      {
-        ss << " Try --arrays-exp.";
-      }
-      else
-      {
-        theory::TheoryId tid = theory::kindToTheoryId(k);
-        // if the kind was disabled based a theory, report it.
-        switch (tid)
-        {
-          case theory::THEORY_FF: ss << " Try --ff."; break;
-          case theory::THEORY_FP: ss << " Try --fp."; break;
-          case theory::THEORY_BAGS: ss << " Try --bags."; break;
-          case theory::THEORY_SEP: ss << " Try --sep."; break;
-          default: break;
-        }
-      }
-#endif
-      throw SafeLogicException(ss.str());
-    }
+    checkKinds(n, true);
     if (isHol)
     {
       continue;
@@ -272,19 +261,61 @@ void IllegalChecker::checkAssertionsInternal(const Assertions& as)
   d_assertionIndex = asize;
 }
 
+void IllegalChecker::checkKinds(TNode n, bool isAssertion)
+{
+  if (d_illegalKinds.empty() && d_illegalTypes.empty())
+  {
+    // nothing to check
+    return;
+  }
+  Kind k = checkInternal(n);
+  if (k == Kind::UNDEFINED_KIND)
+  {
+    return;
+  }
+  std::stringstream ss;
+  ss << "Cannot handle " << (isAssertion ? "assertion with term" : "term")
+     << " of kind " << k << " in this configuration.";
+  // suggested options only in non-safe builds
+#if !defined(CVC5_SAFE_MODE) && !defined(CVC5_STABLE_MODE)
+  if (k == Kind::STORE_ALL)
+  {
+    ss << " Try --arrays-exp.";
+  }
+  else
+  {
+    theory::TheoryId tid = theory::kindToTheoryId(k);
+    // if the kind was disabled based a theory, report it.
+    switch (tid)
+    {
+      case theory::THEORY_FF: ss << " Try --ff."; break;
+      case theory::THEORY_FP: ss << " Try --fp."; break;
+      case theory::THEORY_BAGS: ss << " Try --bags."; break;
+      case theory::THEORY_SEP: ss << " Try --sep."; break;
+      default: break;
+    }
+  }
+#endif
+  throw SafeLogicException(ss.str());
+}
+
 void IllegalChecker::checkFunctionTerms(TNode n)
 {
   theory::TrustSubstitutionMap& tsm = d_env.getTopLevelSubstitutions();
+  // The terms visited by this call. They are added to d_visitedFun only if
+  // this call does not throw, so that a failed check of a term, e.g. one given
+  // to simplify, does not cause a later check of the same term to succeed.
+  std::unordered_set<TNode> visited;
   std::vector<TNode> visit{n};
   do
   {
     TNode cur = visit.back();
     visit.pop_back();
-    if (d_visitedFun.find(cur) != d_visitedFun.end())
+    if (d_visitedFun.find(cur) != d_visitedFun.end()
+        || !visited.insert(cur).second)
     {
       continue;
     }
-    d_visitedFun.insert(cur);
     // the operator of an application may be a function, but not its arguments
     if (cur.getMetaKind() == kind::metakind::PARAMETERIZED)
     {
@@ -308,11 +339,18 @@ void IllegalChecker::checkFunctionTerms(TNode n)
       visit.push_back(cc);
     }
   } while (!visit.empty());
+  for (TNode v : visited)
+  {
+    d_visitedFun.insert(v);
+  }
 }
 
 Kind IllegalChecker::checkInternal(TNode n)
 {
   std::vector<TNode> visit;
+  // The terms visited by this call. They are added to d_visited only if all of
+  // them are legal, as in checkFunctionTerms.
+  std::unordered_set<TNode> visited;
   std::unordered_set<TypeNode> allTypes;
   TNode cur;
   visit.push_back(n);
@@ -321,7 +359,7 @@ Kind IllegalChecker::checkInternal(TNode n)
   {
     cur = visit.back();
     visit.pop_back();
-    if (d_visited.find(cur) == d_visited.end())
+    if (d_visited.find(cur) == d_visited.end() && visited.insert(cur).second)
     {
       k = cur.getKind();
       if (d_illegalKinds.find(k) != d_illegalKinds.end())
@@ -332,7 +370,6 @@ Kind IllegalChecker::checkInternal(TNode n)
       // type may also occur e.g. in the element type of a sequence constant,
       // as in (seq.len (as seq.empty (Seq RoundingMode))).
       expr::getComponentTypes(cur.getType(), allTypes);
-      d_visited.insert(cur);
       // The operator of an application of a parameterized kind is a term,
       // e.g. a function symbol. The operators of other kinds are builtin
       // operators, which have no type.
@@ -381,6 +418,10 @@ Kind IllegalChecker::checkInternal(TNode n)
       ss << "Cannot handle term with type " << tn << " in this configuration";
       throw SafeLogicException(ss.str());
     }
+  }
+  for (TNode v : visited)
+  {
+    d_visited.insert(v);
   }
   return Kind::UNDEFINED_KIND;
 }

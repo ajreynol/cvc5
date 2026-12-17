@@ -115,6 +115,12 @@ class SmtSolver : protected EnvObj
    * Validate the active inputs and install the assumptions of the new query.
    */
   void setAssumptions(const std::vector<Node>& assumptions);
+  /**
+   * Validate a term of a user request that does not assert it, e.g. simplify
+   * or get-value. This throws a logic exception if the term is illegal, and
+   * does not impact the validation of assertions.
+   */
+  void checkTerm(TNode n);
   /** Reject work after an error may have left the solver partially updated. */
   void checkUsable() const;
   /**

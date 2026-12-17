@@ -150,6 +150,8 @@ void SmtSolver::setAssumptions(const std::vector<Node>& assumptions)
   d_asserts.setAssumptions(assumptions);
 }
 
+void SmtSolver::checkTerm(TNode n) { d_illegalChecker->checkTerm(n); }
+
 Result SmtSolver::checkSatInternal()
 {
   checkUsable();

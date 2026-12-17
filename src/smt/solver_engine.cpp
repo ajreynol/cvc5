@@ -1226,6 +1226,8 @@ void SolverEngine::setTerminator(std::function<bool()> terminator)
 Node SolverEngine::simplify(const Node& t, bool applySubs)
 {
   ResourceLimitedCall call(*this);
+  // the term must be legal in this configuration
+  d_smtSolver->checkTerm(t);
   Node tt = t;
   // if we are applying substitutions
   if (applySubs)
@@ -1252,6 +1254,11 @@ Node SolverEngine::getValue(const Node& t, bool fromUser)
     return ssolver->getValue(t, fromUser);
   }
   ensureWellFormedTerm(t, "get value");
+  if (fromUser)
+  {
+    // the term must be legal in this configuration
+    d_smtSolver->checkTerm(t);
+  }
   Trace("smt") << "SMT getValue(" << t << ")" << endl;
   TypeNode expectedType = t.getType();
 

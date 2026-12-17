@@ -40,11 +40,24 @@ class IllegalChecker : protected EnvObj
    * user context, if any.
    */
   void checkAssertions(const Assertions& as);
+  /**
+   * Check a term of a user request that does not assert it, e.g. simplify or
+   * get-value, and throw a logic exception if it is illegal. This is done
+   * only in restricted modes (safe or stable). It does not impact later checks
+   * of assertions, even if it throws.
+   */
+  void checkTerm(TNode n);
 
  private:
-  /** The assertions we have visited (user-context dependent) */
+  /**
+   * The terms that checkInternal has found to be legal, together with all of
+   * their subterms (user-context dependent)
+   */
   context::CDHashSet<Node> d_visited;
-  /** The terms visited by checkFunctionTerms (user-context dependent) */
+  /**
+   * The terms that checkFunctionTerms has found to be legal, together with all
+   * of their subterms (user-context dependent)
+   */
   context::CDHashSet<Node> d_visitedFun;
   /** The illegal kinds that cannot appear in assertions */
   std::unordered_set<Kind, kind::KindHashFunction> d_illegalKinds;
@@ -60,8 +73,19 @@ class IllegalChecker : protected EnvObj
   /** Scan unchecked assertions, throwing on the first illegal assertion. */
   void checkAssertionsInternal(const Assertions& as);
   /**
-   * Check internal, which traverses the term to look for illegal
-   * terms.
+   * Check that the kinds and types of the terms in n are legal, and throw a
+   * logic exception otherwise.
+   *
+   * @param n The term to check.
+   * @param isAssertion Whether n is an assertion, which is used for the error
+   * message.
+   */
+  void checkKinds(TNode n, bool isAssertion);
+  /**
+   * Check internal, which traverses the term to look for terms whose kind is
+   * illegal, which it returns, or whose type has an illegal component type,
+   * for which it throws a logic exception. It returns UNDEFINED_KIND if n is
+   * legal. The terms it visits are added to d_visited only in that case.
    */
   Kind checkInternal(TNode n);
   /**
@@ -71,7 +95,8 @@ class IllegalChecker : protected EnvObj
    * is called in logics that are not higher-order. Note it does not suffice to
    * rely on the theory solvers for this, since function terms may be eliminated
    * by rewriting beforehand, e.g. (set.map f (set.singleton t)) where f is a
-   * defined function.
+   * defined function. The terms it visits are added to d_visitedFun only if
+   * it does not throw.
    */
   void checkFunctionTerms(TNode n);
 };

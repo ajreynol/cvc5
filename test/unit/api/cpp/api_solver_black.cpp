@@ -315,6 +315,76 @@ TEST_F(TestApiBlackSolver, illegalAssertion)
   ASSERT_TRUE(d_solver->checkSat().isSat());
 }
 
+TEST_F(TestApiBlackSolver, illegalStandaloneTerm)
+{
+  // The terms of simplify and get-value are checked in restricted modes only.
+  if (d_solver->getOption("safe-mode") == "unrestricted")
+  {
+    d_solver->setOption("safe-mode", "safe");
+  }
+  d_solver->setOption("incremental", "true");
+  d_solver->setOption("produce-models", "true");
+  d_solver->setLogic("ALL");
+  Term x = d_tm.mkConst(d_int, "x");
+  Term b = d_tm.mkConst(d_bool, "b");
+  Sort funSort = d_tm.mkFunctionSort({d_int}, d_int);
+  Term f = d_tm.mkConst(funSort, "f");
+  Term g = d_tm.mkConst(funSort, "g");
+  Term h = d_tm.mkConst(funSort, "h");
+  Term one = d_tm.mkInteger(1);
+  Term legal = d_tm.mkTerm(Kind::ADD, {x, one});
+  // int.pow2 requires --arith-exp
+  Term illegal = d_tm.mkTerm(Kind::ADD, {x, d_tm.mkTerm(Kind::POW2, {x})});
+  // function terms require a higher-order logic
+  Term funTerm =
+      d_tm.mkTerm(Kind::EQUAL, {d_tm.mkTerm(Kind::ITE, {b, f, g}), h});
+  // sorts that are not supported, as the sorts of elements of constants
+  Term emptySeqRm =
+      d_tm.mkEmptySequence(d_tm.mkSequenceSort(d_tm.getRoundingModeSort()));
+  std::vector<Term> illegalTerms{
+      illegal,
+      funTerm,
+      emptySeqRm,
+      d_tm.mkEmptySet(d_tm.mkSetSort(d_tm.mkFiniteFieldSort("3"))),
+      d_tm.mkEmptySequence(d_tm.mkSequenceSort(d_tm.mkBagSort(d_int)))};
+  // retrying gives the same error
+  for (size_t i = 0; i < 2; i++)
+  {
+    for (const Term& t : illegalTerms)
+    {
+      ASSERT_THROW(d_solver->simplify(t), CVC5ApiException);
+    }
+  }
+  ASSERT_NO_THROW(d_solver->simplify(legal));
+  d_solver->assertFormula(d_tm.mkTerm(Kind::GT, {legal, one}));
+  ASSERT_TRUE(d_solver->checkSat().isSat());
+  for (size_t i = 0; i < 2; i++)
+  {
+    for (const Term& t : illegalTerms)
+    {
+      ASSERT_THROW(d_solver->getValue(t), CVC5ApiException);
+    }
+  }
+  ASSERT_NO_THROW(d_solver->getValue(legal));
+  // The failed requests do not cause assertions with the same terms to be
+  // accepted.
+  std::vector<Term> illegalAssertions{
+      d_tm.mkTerm(Kind::GT, {illegal, one}),
+      d_tm.mkTerm(Kind::OR, {b, funTerm}),
+      d_tm.mkTerm(Kind::EQUAL,
+                  {d_tm.mkTerm(Kind::SEQ_LENGTH, {emptySeqRm}), one})};
+  for (const Term& a : illegalAssertions)
+  {
+    d_solver->push();
+    d_solver->assertFormula(a);
+    ASSERT_THROW(d_solver->checkSat(), CVC5ApiException);
+    ASSERT_THROW(d_solver->checkSat(), CVC5ApiException);
+    d_solver->pop();
+    ASSERT_TRUE(d_solver->checkSat().isSat());
+    ASSERT_NO_THROW(d_solver->simplify(legal));
+  }
+}
+
 TEST_F(TestApiBlackSolver, unrecoverablePush)
 {
   d_solver->setLogic("QF_UF");
