@@ -13,7 +13,9 @@
 
 #include "expr/node_algorithm.h"
 #include "expr/skolem_manager.h"
+#include "options/base_options.h"
 #include "options/quantifiers_options.h"
+#include "options/smt_options.h"
 #include "theory/quantifiers/first_order_model.h"
 #include "theory/quantifiers/instantiate.h"
 #include "theory/quantifiers/quantifiers_attributes.h"
@@ -62,7 +64,13 @@ InstStrategyCegqi::InstStrategyCegqi(Env& env,
       d_freeDeltaLb(userContext(), false)
 {
   d_check_vts_lemma_lc = false;
-  if (options().quantifiers.cegqiNestedQE)
+  const LogicInfo& logic = d_qstate.getLogicInfo();
+  const bool tryUnitQe = !options().quantifiers.cegqiNestedQEWasSetByUser
+                         && !options().base.incrementalSolving
+                         && !options().smt.produceProofs
+                         && logic.isPure(THEORY_ARITH) && logic.isLinear()
+                         && !logic.areIntegersUsed() && logic.areRealsUsed();
+  if (options().quantifiers.cegqiNestedQE || tryUnitQe)
   {
     // initialize the trust proof generator if necessary
     if (d_env.isTheoryProofProducing())
@@ -573,6 +581,18 @@ bool InstStrategyCegqi::processNestedQe(Node q, bool isPreregister)
 {
   if (d_nestedQe != nullptr)
   {
+    if (!options().quantifiers.cegqiNestedQE)
+    {
+      // Eliminate a narrow alternating prefix. Keep ordinary CEGQI when
+      // the outer or next block is wide, or the body branches.
+      std::unordered_set<Node> inner;
+      if (q[0].getNumChildren() != 1
+          || !NestedQe::getNestedQuantification(q, inner)
+          || inner.size() != 1 || (*inner.begin())[0].getNumChildren() != 1)
+      {
+        return false;
+      }
+    }
     if (isPreregister)
     {
       // If at preregister, we are done if we have nested quantification.
