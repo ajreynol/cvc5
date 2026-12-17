@@ -219,10 +219,22 @@ Node BuiltinProofRuleChecker::checkInternal(ProofRule id,
   else if (id == ProofRule::SCOPE)
   {
     Assert(children.size() == 1);
+    // the premise and the assumptions must be formulas
+    if (!children[0].getType().isBoolean())
+    {
+      return Node::null();
+    }
     if (args.empty())
     {
       // no antecedant
       return children[0];
+    }
+    for (const Node& a : args)
+    {
+      if (!a.getType().isBoolean())
+      {
+        return Node::null();
+      }
     }
     Node ant = nm->mkAnd(args);
     // if the conclusion is false, its the negated antencedant only
@@ -350,6 +362,11 @@ Node BuiltinProofRuleChecker::checkInternal(ProofRule id,
     Trace("builtin-pfcheck") << "Check " << id << " " << children.size() << " "
                              << args[0] << std::endl;
     Assert(1 <= args.size() && args.size() <= 4);
+    // the proven fact must be a formula
+    if (!args[0].getType().isBoolean())
+    {
+      return Node::null();
+    }
     MethodId ids, ida, idr;
     if (!getMethodIds(args, ids, ida, idr, 1))
     {
@@ -367,7 +384,7 @@ Node BuiltinProofRuleChecker::checkInternal(ProofRule id,
     // **** NOTE: can rewrite the witness form here. This enables certain lemmas
     // to be provable, e.g. (= k t) where k is a purification Skolem for t.
     res = d_rewriter->rewrite(SkolemManager::getOriginalForm(res));
-    if (!res.isConst() || !res.getConst<bool>())
+    if (res != nm->mkConst(true))
     {
       Trace("builtin-pfcheck")
           << "Failed to rewrite to true, res=" << res << std::endl;
