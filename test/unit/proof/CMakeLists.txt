@@ -13,3 +13,4 @@
 # \todo document this file
 ##
 cvc5_add_unit_test_black(proof_node_updater_black proof)
+cvc5_add_unit_test_black(resolution_proofs_util_black proof)
