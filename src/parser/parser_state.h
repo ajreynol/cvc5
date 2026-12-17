@@ -230,6 +230,14 @@ class CVC5_EXPORT ParserState
    * Same as above, but ensure that the shadowing is compatible with current
    * let bindings.
    *
+   * If fresh is false and binding the cached variable for a name and type
+   * would capture a variable occurring in a let binder in scope, or a variable
+   * that is still referred to by another symbol, we construct a fresh variable
+   * instead. This variable is given a name that no other variable of its
+   * type in the cache has, so that the variables constructed when fresh is
+   * false remain identified by their name and type, as is required e.g. when
+   * printing proofs. The symbol name is bound to it in the current scope.
+   *
    * @param sortedVarNames The names and types of the variables.
    * @param letBinders The current let binders in scope that may contain
    * the shadowed variables we bind in this call.
@@ -609,8 +617,21 @@ class CVC5_EXPORT ParserState
    * Owns the memory of the Commands in the queue.
    */
   std::list<Command*> d_commandQueue;
+  /**
+   * Construct a fresh bound variable of the given type for the symbol name,
+   * add it to d_varCache and bind name to it in the current scope. The
+   * variable is named name@k for the smallest k > 0 such that no variable of
+   * the given type in d_varCache, and no declared symbol, has this name.
+   */
+  Term bindRenamedBoundVar(const std::string& name, const Sort& type);
   /** A cache of variables, for implementing bindBoundVar when fresh is false */
   std::map<std::pair<std::string, Sort>, Term> d_varCache;
+  /**
+   * Maps each variable constructed by bindRenamedBoundVar to the symbol it
+   * was constructed for. Such a variable may be referred to by this symbol as
+   * well as by its own name.
+   */
+  std::map<Term, std::string> d_renamedVarSymbol;
 }; /* class Parser */
 
 /**

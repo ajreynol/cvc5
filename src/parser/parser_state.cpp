@@ -216,18 +216,31 @@ std::vector<Term> ParserState::bindBoundVarsCtx(
   {
     std::map<std::pair<std::string, Sort>, Term>::const_iterator itv =
         d_varCache.find(i);
-    if (itv == d_varCache.end() || !isDeclared(i.first))
+    if (itv == d_varCache.end())
     {
-      // haven't created this variable yet, or its not declared
+      // haven't created this variable yet
       Term v = bindBoundVar(i.first, i.second, fresh);
       vars.push_back(v);
       continue;
     }
     Term v = itv->second;
+    // The variable v can only be in the current context if a symbol it was
+    // bound to is declared. This is the name of v, or, if v was constructed
+    // by bindRenamedBoundVar, also the symbol it was constructed for.
+    std::map<Term, std::string>::const_iterator itr =
+        d_renamedVarSymbol.find(v);
+    bool isRenamed = itr != d_renamedVarSymbol.end();
+    if (!isDeclared(i.first) && (!isRenamed || !isDeclared(itr->second)))
+    {
+      // the variable is not in the current context
+      v = bindBoundVar(i.first, i.second, fresh);
+      vars.push_back(v);
+      continue;
+    }
     // If we are here, then:
     // (1) we are not using fresh declarations
     // (2) there are let binders present,
-    // (3) the current variable was shadowed.
+    // (3) the current variable may be in the current context.
     // We must check whether the variable is present in the let bindings.
     bool reqFresh = false;
     // a dummy variable used for checking containment below
@@ -253,6 +266,15 @@ std::vector<Term> ParserState::bindBoundVarsCtx(
         break;
       }
     }
+    bool inLet = reqFresh;
+    // If v was constructed by bindRenamedBoundVar and the symbol it was
+    // constructed for still refers to it, binding v here would capture that
+    // symbol in the body of this binder. We also require a fresh variable in
+    // this case.
+    if (isRenamed && d_symtab->lookup(itr->second) == v)
+    {
+      reqFresh = true;
+    }
     if (reqFresh)
     {
       // Note that if this warning is thrown:
@@ -261,17 +283,45 @@ std::vector<Term> ParserState::bindBoundVarsCtx(
       // 2. the parser will not be deterministic for the same input even when
       // fresh-binders is false, since we are constructing a fresh variable
       // below.
-      Warning() << "Constructing a fresh variable for " << i.first
-                << " since this symbol occurs in a let term that is present in "
-                   "the current context. Set fresh-binders to true or use -q "
-                   "to avoid "
-                   "this warning."
+      Warning() << "Constructing a fresh variable for " << i.first << " since "
+                << (inLet ? "this symbol occurs in a let term that is present "
+                            "in the current context"
+                          : "a variable of this name and sort is referred to "
+                            "by another symbol in the current context")
+                << ". Set fresh-binders to true or use -q to avoid this "
+                   "warning."
                 << std::endl;
+      // We give the fresh variable a new name, so that it is distinct from
+      // the cached variables, e.g. when printing proofs.
+      v = bindRenamedBoundVar(i.first, i.second);
     }
-    v = bindBoundVar(i.first, i.second, reqFresh);
+    else
+    {
+      v = bindBoundVar(i.first, i.second, false);
+    }
     vars.push_back(v);
   }
   return vars;
+}
+
+Term ParserState::bindRenamedBoundVar(const std::string& name, const Sort& type)
+{
+  std::pair<std::string, Sort> key(name, type);
+  for (size_t k = 1;; k++)
+  {
+    key.first = name + "@" + std::to_string(k);
+    if (d_varCache.find(key) == d_varCache.end() && !isDeclared(key.first))
+    {
+      break;
+    }
+  }
+  Trace("parser") << "bindRenamedBoundVar(" << name << ", " << type
+                  << "): " << key.first << std::endl;
+  Term v = d_tm.mkVar(type, key.first);
+  d_varCache[key] = v;
+  d_renamedVarSymbol[v] = name;
+  defineVar(name, v);
+  return v;
 }
 
 std::vector<Term> ParserState::bindBoundVars(
