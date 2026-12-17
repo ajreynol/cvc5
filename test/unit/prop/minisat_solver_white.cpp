@@ -79,5 +79,17 @@ TEST_F(TestPropWhiteMinisatSolver, root_conflict_survives_budget_exit)
   ASSERT_EQ(d_solver->solve(), l_False);
 }
 
+TEST_F(TestPropWhiteMinisatSolver, backtracked_literal_is_not_decision)
+{
+  Var p = d_solver->newVar();
+  ASSERT_EQ(d_solver->propagate(Solver::CHECK_WITHOUT_THEORY), CRef_Undef);
+  d_solver->newDecisionLevel();
+  d_solver->uncheckedEnqueue(mkLit(p));
+  ASSERT_TRUE(d_solver->isDecision(p));
+  d_solver->cancelUntil(0);
+  ASSERT_EQ(d_solver->value(p), l_Undef);
+  ASSERT_FALSE(d_solver->isDecision(p));
+}
+
 }  // namespace test
 }  // namespace cvc5::internal

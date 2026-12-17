@@ -640,9 +640,13 @@ inline bool Solver::isPropagatedBy(Var x, const Clause& c) const
 inline bool Solver::isDecision(Var x) const
 {
   Trace("minisat") << "var " << x << " is a decision iff "
+                   << (value(x) != l_Undef) << " && "
                    << (vardata[x].d_reason == CRef_Undef) << " && " << level(x)
                    << " > 0" << std::endl;
-  return vardata[x].d_reason == CRef_Undef && level(x) > 0;
+  // Backtracking unassigns a variable but keeps its reason and level, so we
+  // check that it is still assigned.
+  return value(x) != l_Undef && vardata[x].d_reason == CRef_Undef
+         && level(x) > 0;
 }
 
 inline int Solver::level(Var x) const
