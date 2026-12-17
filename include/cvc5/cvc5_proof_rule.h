@@ -1548,6 +1548,11 @@ enum ENUM(ProofRule)
    * the instantiation, which depends on the id. If the id has prefix
    * ``QUANTIFIERS_INST_E_MATCHING``, then :math:`t` is the trigger that
    * generated the instantiation.
+   *
+   * Each term :math:`t_i` must have the type of :math:`x_i`, and the
+   * substitution must not capture variables: no binder in :math:`F` binds a
+   * variable :math:`x_i`, and no binder in :math:`F` binds a free variable of
+   * :math:`t_i` if :math:`x_i` occurs in its scope.
    * \endverbatim
    */
   EVALUE(INSTANTIATE),
@@ -1561,10 +1566,16 @@ enum ENUM(ProofRule)
    *   {F = F\{y_1\mapsto z_1,\dots,y_n\mapsto z_n\}}
    *   {if $y_1,\dots,y_n, z_1,\dots,z_n$ are unique bound variables}
    *
-   * Notice that this rule is correct only when :math:`z_1,\dots,z_n` are not
-   * contained in :math:`FV(F) \setminus \{ y_1,\dots, y_n \}`, where
-   * :math:`FV(F)` are the free variables of :math:`F`. The internal
-   * quantifiers proof checker does not currently check that this is the case.
+   * The substitution renames all occurrences of :math:`y_1,\dots,y_n` in
+   * :math:`F`, including those in the variable lists of binders. This rule is
+   * correct only when each :math:`z_i` has the same type as :math:`y_i` and
+   * the renaming preserves the binding structure of :math:`F`: every free
+   * occurrence of a variable in :math:`F` remains unchanged, and every other
+   * occurrence remains bound by the same binder. For example, a variable
+   * :math:`y_i` that occurs free in :math:`F` must not be renamed, and a
+   * binder of :math:`y_i` must not be renamed to :math:`z_i` if :math:`z_i`
+   * occurs free in its scope. The internal quantifiers proof checker checks
+   * these conditions.
    * \endverbatim
    */
   EVALUE(ALPHA_EQUIV),
