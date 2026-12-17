@@ -151,7 +151,6 @@ void UnsatCoreManager::getRelevantQuantTermVectors(
   Assert(pe != nullptr);
   std::shared_ptr<ProofNode> pfn = pe->getProof();
   Assert(pfn != nullptr);
-  NodeManager* nm = nodeManager();
   std::unordered_map<ProofNode*, bool> visited;
   std::unordered_map<ProofNode*, bool>::iterator it;
   std::vector<std::shared_ptr<ProofNode>> visit;
@@ -202,21 +201,14 @@ void UnsatCoreManager::getRelevantQuantTermVectors(
     }
     else if (r == ProofRule::SKOLEMIZE)
     {
-      Node q = cur->getChildren()[0]->getResult();
-      Node exists;
-      if (q.getKind() == Kind::NOT && q.getKind() == Kind::FORALL)
+      // The premise of SKOLEMIZE is (not q) for a quantified formula q of
+      // kind FORALL, whose variables are replaced by the skolems of q. As in
+      // Skolemize::getSkolemTermVectors, we key the skolems by q, which is
+      // the formula that has a name (e.g. given by :qid).
+      Node nq = cs[0]->getResult();
+      if (nq.getKind() == Kind::NOT && nq[0].getKind() == Kind::FORALL)
       {
-        std::vector<Node> echildren(q[0].begin(), q[0].end());
-        echildren[1] = echildren[1].notNode();
-        exists = nm->mkNode(Kind::EXISTS, echildren);
-      }
-      else if (q.getKind() == Kind::EXISTS)
-      {
-        exists = q;
-      }
-      if (!exists.isNull())
-      {
-        sks[q] = theory::quantifiers::Skolemize::getSkolemConstants(exists);
+        sks[nq[0]] = theory::quantifiers::Skolemize::getSkolemConstants(nq[0]);
       }
     }
     for (const std::shared_ptr<ProofNode>& cp : cs)
