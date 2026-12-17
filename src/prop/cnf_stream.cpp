@@ -142,8 +142,8 @@ void CnfStream::ensureLiteral(TNode n)
     return;
   }
   // remove top level negation
-  n = n.getKind() == Kind::NOT ? n[0] : n;
-  if (d_env.theoryOf(n) == theory::THEORY_BOOL && !n.isVar())
+  TNode atom = n.getKind() == Kind::NOT ? n[0] : n;
+  if (d_env.theoryOf(atom) == theory::THEORY_BOOL && !atom.isVar())
   {
     // If we were called with something other than a theory atom (or
     // Boolean variable), we get a SatLiteral that is definitionally
@@ -151,6 +151,8 @@ void CnfStream::ensureLiteral(TNode n)
     // These are not removable and have no proof ID
     d_removable = false;
 
+    // We convert n rather than atom, since n is not mapped along with atom if
+    // atom is itself a negation.
     toCNF(n, false);
 
     // Store backward-mappings
@@ -160,7 +162,7 @@ void CnfStream::ensureLiteral(TNode n)
   else
   {
     // We have a theory atom or variable.
-    convertAtom(n);
+    convertAtom(atom);
   }
 }
 
@@ -547,7 +549,13 @@ SatLiteral CnfStream::toCNF(TNode node, bool negated)
       Kind k = cur.getKind();
       switch (k)
       {
-        case Kind::NOT: Assert(hasLiteral(cur[0])); break;
+        case Kind::NOT:
+          // newLiteral maps cur along with cur[0], unless cur[0] is itself a
+          // negation. In that case, we map cur to the complement of the
+          // literal of cur[0].
+          Assert(hasLiteral(cur[0]));
+          d_nodeToLiteralMap.insert(cur, ~getLiteral(cur[0]));
+          break;
         case Kind::XOR: handleXor(cur); break;
         case Kind::ITE: handleIte(cur); break;
         case Kind::IMPLIES: handleImplies(cur); break;

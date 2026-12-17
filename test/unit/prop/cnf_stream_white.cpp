@@ -51,16 +51,18 @@ class FakeSatSolver : public SatSolver
 
   SatVariable falseVar() override { return d_nextVar++; }
 
-  ClauseId addClause(CVC5_UNUSED const SatClause& c,
-                     CVC5_UNUSED bool lemma) override
+  ClauseId addClause(const SatClause& c, CVC5_UNUSED bool lemma) override
   {
     d_addClauseCalled = true;
+    d_lastClause = c;
     return ClauseIdUndef;
   }
 
   void reset() { d_addClauseCalled = false; }
 
   unsigned int addClauseCalled() { return d_addClauseCalled; }
+
+  const SatClause& lastClause() const { return d_lastClause; }
 
   bool isDecision(Node) const { return false; }
 
@@ -111,6 +113,7 @@ class FakeSatSolver : public SatSolver
  private:
   SatVariable d_nextVar;
   bool d_addClauseCalled;
+  SatClause d_lastClause;
 };
 
 class TestPropWhiteCnfStream : public TestSmt
@@ -264,6 +267,39 @@ TEST_F(TestPropWhiteCnfStream, ensure_literal)
   // Clauses are necessary to "literal-ize" a_and_b
   ASSERT_TRUE(d_satSolver->addClauseCalled());
   ASSERT_TRUE(d_cnfStream->hasLiteral(a_and_b));
+}
+
+TEST_F(TestPropWhiteCnfStream, double_negation)
+{
+  Node p = d_nodeManager->mkVar(d_nodeManager->booleanType());
+  Node q = d_nodeManager->mkVar(d_nodeManager->booleanType());
+  Node notNotP = p.notNode().notNode();
+  // (or (not (not p)) q) is clausified as (or p q)
+  d_cnfStream->convertAndAssert(
+      d_nodeManager->mkNode(Kind::OR, notNotP, q), false, false);
+  ASSERT_TRUE(d_satSolver->addClauseCalled());
+  SatClause expected{d_cnfStream->getLiteral(p), d_cnfStream->getLiteral(q)};
+  ASSERT_EQ(d_satSolver->lastClause(), expected);
+  ASSERT_TRUE(d_cnfStream->hasLiteral(notNotP));
+  ASSERT_EQ(d_cnfStream->getLiteral(notNotP), d_cnfStream->getLiteral(p));
+}
+
+TEST_F(TestPropWhiteCnfStream, ensure_literal_double_negation)
+{
+  Node a = d_nodeManager->mkVar(d_nodeManager->booleanType());
+  Node b = d_nodeManager->mkVar(d_nodeManager->booleanType());
+  for (const Node& n : {a, d_nodeManager->mkNode(Kind::AND, a, b)})
+  {
+    Node notNotN = n.notNode().notNode();
+    d_cnfStream->ensureLiteral(notNotN);
+    ASSERT_TRUE(d_cnfStream->hasLiteral(notNotN));
+    SatLiteral lit = d_cnfStream->getLiteral(n);
+    ASSERT_EQ(d_cnfStream->getLiteral(notNotN), lit);
+    // the literal maps back to n, not to its double negation
+    d_cnfStream->ensureLiteral(notNotN);
+    ASSERT_EQ(d_cnfStream->getNode(lit), n);
+    ASSERT_EQ(d_cnfStream->getNode(~lit), n.notNode());
+  }
 }
 
 TEST_F(TestPropWhiteCnfStream, ensure_literal_negation_round_trip)

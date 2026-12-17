@@ -462,8 +462,8 @@ void ProofCnfStream::ensureLiteral(TNode n, bool input)
   }
   // remove top level negation. We don't need to track this because it's a
   // literal.
-  n = n.getKind() == Kind::NOT ? n[0] : n;
-  if (d_env.theoryOf(n) == theory::THEORY_BOOL && !n.isVar())
+  TNode atom = n.getKind() == Kind::NOT ? n[0] : n;
+  if (d_env.theoryOf(atom) == theory::THEORY_BOOL && !atom.isVar())
   {
     // These are not removable
     d_cnfStream.d_removable = false;
@@ -471,15 +471,21 @@ void ProofCnfStream::ensureLiteral(TNode n, bool input)
     // must remember and revert d_input, as in convertAndAssert.
     bool backupInput = d_input;
     d_input = input;
-    toCNF(n, false);
+    SatLiteral lit = toCNF(n, false);
     d_input = backupInput;
+    // n is not mapped along with atom if atom is itself a negation, since
+    // toCNF does not map negations
+    if (!d_cnfStream.hasLiteral(n))
+    {
+      d_cnfStream.d_nodeToLiteralMap.insert(n, lit);
+    }
     // Store backward-mappings
     // These may already exist
     d_cnfStream.ensureMappingForLiteral(n);
   }
   else
   {
-    d_cnfStream.convertAtom(n);
+    d_cnfStream.convertAtom(atom);
   }
 }
 
