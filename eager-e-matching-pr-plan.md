@@ -6,8 +6,8 @@ The estimates below compare `0c482924b0` with that base. Aim for
 **at most ~800 changed lines per PR**, counting comments.
 
 **C9 is next.** Use `ajreynol:eager-c9-checker-qi-queue` against
-`cvc5:main`. It adds the instance checker and queue, their CMake entries,
-and the expert option `--eager-e-matching-threshold`. The queue reuses
+`cvc5:main`. It adds the instance checker and queue and their CMake entries.
+`QiQueue::setup` sets the cost threshold to 100 internally. The queue reuses
 C8's `getCancelFlag` stub. C9 adds stubs for `SmtContext::resourceLimitsExceeded`
 and `SmtContext::internalizeInstance` in `pending.cpp`. C17 implements
 both callbacks. The checker needs no stubs. C10 starts
@@ -237,7 +237,7 @@ C16 (now H2) and C20 (now in C19 and W1) are gone.
 | H1 + C5 (merged as one PR, #13358) | `relevancy.{h,cpp}`, `prop_core.h`; `pending.cpp` with its first stubs; `checker.h`, `qi_queue.h` | 1335 | smt_relevancy.*, smt_context.h, smt_checker.h, qi_queue.h |
 | H2 + C6 (merged, #13363) | `mam.h`, `quantifier_manager.h`, `smt_context.h`, `prop_core.cpp` and two replacement stubs | +1478/−7 | mam.h, smt_quantifier.h, smt_context.h, smt_internalizer.cpp, smt_context.cpp (Boolean parts) |
 | C8 (merged, #13367) | `egraph.cpp`, updates to `egraph.h` and three stubs | +714/−4 | smt_context.cpp (E-graph part) |
-| **C9 (next)** | `checker.cpp`, `qi_queue.cpp`, CMake entries, expert option `--eager-e-matching-threshold` and two stubs | 446 | smt_checker.cpp, qi_queue.cpp |
+| **C9 (next)** | `checker.cpp`, `qi_queue.cpp`, a comment in `qi_queue.h`, CMake entries and two stubs | +436/−1 | smt_checker.cpp, qi_queue.cpp |
 | C10 | `mam.cpp` lines 1–594: tagged pointers, label hashing, instructions, `CodeTree`, `CodeTreeManager` | 595 | mam.cpp |
 | C11 | `mam.cpp` `Compiler`, part 1 (see below) | 550 | mam.cpp |
 | C12 | `mam.cpp` `Compiler`, part 2 | 550 | mam.cpp |
@@ -268,15 +268,16 @@ Notes on the splits:
 - **Anonymous-namespace code unused until C15** may trigger `-Wunused-*`
   warnings, which fail CI builds that use `-Werror`. Check the C10–C14 CI
   logs. If needed, open with `[[maybe_unused]]` and remove it in C15.
-- **C9** adds the expert threshold because `QiQueue::setup` reads it.
-  The default is 100 and the minimum is 0. Its help marks it as inactive
-  until W1. The regular option `--eager-e-matching` waits for W1.
+- **C9** uses the integration branch's default of 100 in `QiQueue::setup`.
+  Keep `--eager-e-matching-threshold` on the integration branch while the
+  decision to expose it upstream is open. Preserve that difference when
+  merging C9 back into the branch.
 - Estimates for remaining PRs exclude any new unit tests.
 
 ## W1: `--eager-e-matching`, wired in (~540 lines)
 
-- Add `--eager-e-matching` (regular) and restore the integration branch's
-  help for `--eager-e-matching-threshold`. `QuantifiersModules` creates
+- Add `--eager-e-matching` (regular). Leave the cost threshold internal
+  unless a separate decision is made to expose it. `QuantifiersModules` creates
   `EagerEMatching` first. `TheoryQuantifiers`: `d_checkEarlyExit = false`.
   `PropEngine`: `TRACK_AND_NOTIFY_VAR`.
   `SetDefaults` (`last-call-delay`, no `cbqi`, `sat-proof` cores outside
@@ -320,7 +321,8 @@ With W1 they would be ~900 lines. Merge the two if the reviewers do not mind.
 - **Changes made in review** come back to the branch by merging main, as for
   C1–C8. After each merge, check that the files landed so far are
   identical: `git diff cvcm/main HEAD -- src/theory/quantifiers/eager` should
-  list only files that have not landed, and `pending.cpp`.
+  list only files that have not landed, `pending.cpp` and, after C9, the
+  threshold lookup in `qi_queue.cpp` while the option stays experimental.
 - **`pending.cpp` is in main only.** The branch defines everything it stubs,
   so a merge of main that changes it conflicts (modify/delete): resolve with
   `git rm`, and keep it out of the branch's `src/CMakeLists.txt`, where it
@@ -370,3 +372,4 @@ PR, with the numbers.
    `mam.cpp` split into several files?
 3. Is the option `regular` or `expert` while experimental? And do the
    regressions stay in `regress0`?
+4. Should users be able to change the eager cost threshold?
