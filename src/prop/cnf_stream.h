@@ -245,7 +245,8 @@ class CnfStream : protected EnvObj
   /** Stores the literal of the given node in d_literalToNodeMap.
    *
    * Note that n must already have a literal associated to it in
-   * d_nodeToLiteralMap.
+   * d_nodeToLiteralMap. The literal is mapped to n without its negations, and
+   * its complement to the negation of that node.
    */
   void ensureMappingForLiteral(TNode n);
 

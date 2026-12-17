@@ -106,12 +106,21 @@ bool CnfStream::hasLiteral(TNode n) const
 
 void CnfStream::ensureMappingForLiteral(TNode n)
 {
-  SatLiteral lit = getLiteral(n);
+  // Map the literal to n without its negations, e.g. to p if n is (not p) or
+  // (not (not p)), and its complement to the negation of that node. Both of
+  // these nodes are keys of d_nodeToLiteralMap (see newLiteral), which owns
+  // the nodes that d_literalToNodeMap refers to.
+  TNode base = n;
+  while (base.getKind() == Kind::NOT)
+  {
+    base = base[0];
+  }
+  SatLiteral lit = getLiteral(base);
   if (!d_literalToNodeMap.contains(lit))
   {
     // Store backward-mappings
-    d_literalToNodeMap.insert(lit, n);
-    d_literalToNodeMap.insert(~lit, n.notNode());
+    d_literalToNodeMap.insert(lit, base);
+    d_literalToNodeMap.insert(~lit, base.notNode());
   }
 }
 
@@ -142,12 +151,11 @@ void CnfStream::ensureLiteral(TNode n)
     // These are not removable and have no proof ID
     d_removable = false;
 
-    SatLiteral lit = toCNF(n, false);
+    toCNF(n, false);
 
     // Store backward-mappings
     // These may already exist
-    d_literalToNodeMap.insert_safe(lit, n);
-    d_literalToNodeMap.insert_safe(~lit, n.notNode());
+    ensureMappingForLiteral(n);
   }
   else
   {

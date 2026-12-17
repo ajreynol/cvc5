@@ -265,5 +265,18 @@ TEST_F(TestPropWhiteCnfStream, ensure_literal)
   ASSERT_TRUE(d_satSolver->addClauseCalled());
   ASSERT_TRUE(d_cnfStream->hasLiteral(a_and_b));
 }
+
+TEST_F(TestPropWhiteCnfStream, ensure_literal_negation_round_trip)
+{
+  Node p = d_nodeManager->mkVar(d_nodeManager->booleanType());
+  Node notP = p.notNode();
+  // the first call maps p, the second one fills the literal-to-node map
+  d_cnfStream->ensureLiteral(notP);
+  d_cnfStream->ensureLiteral(notP);
+  SatLiteral lit = d_cnfStream->getLiteral(p);
+  ASSERT_EQ(d_cnfStream->getLiteral(notP), ~lit);
+  ASSERT_EQ(d_cnfStream->getNode(lit), p);
+  ASSERT_EQ(d_cnfStream->getNode(~lit), notP);
+}
 }  // namespace test
 }  // namespace cvc5::internal

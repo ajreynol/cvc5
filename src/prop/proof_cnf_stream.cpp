@@ -471,12 +471,11 @@ void ProofCnfStream::ensureLiteral(TNode n, bool input)
     // must remember and revert d_input, as in convertAndAssert.
     bool backupInput = d_input;
     d_input = input;
-    SatLiteral lit = toCNF(n, false);
+    toCNF(n, false);
     d_input = backupInput;
     // Store backward-mappings
     // These may already exist
-    d_cnfStream.d_literalToNodeMap.insert_safe(lit, n);
-    d_cnfStream.d_literalToNodeMap.insert_safe(~lit, n.notNode());
+    d_cnfStream.ensureMappingForLiteral(n);
   }
   else
   {
