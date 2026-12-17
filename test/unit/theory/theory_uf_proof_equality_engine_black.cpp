@@ -213,5 +213,19 @@ TEST_F(TestTheoryBlackUfProofEqualityEngine, refuting_lemma)
   checkTrustNode(trn, TrustNodeKind::LEMMA, np.notNode());
 }
 
+TEST_F(TestTheoryBlackUfProofEqualityEngine, reflexive_fact)
+{
+  // (= b b) asserted with the premise (not p) while b is not yet a term of
+  // the equality engine
+  Node bb = d_b.eqNode(d_b);
+  Node np = d_p.notNode();
+  ASSERT_FALSE(d_ee->hasTerm(d_b));
+  d_pfee->assertFact(bb, ProofRule::TRUST, {np}, {d_trustArg, bb});
+  TrustNode trn = d_pfee->explain(bb);
+  checkTrustNode(trn,
+                 TrustNodeKind::PROP_EXP,
+                 d_nodeManager->mkNode(Kind::IMPLIES, d_true, bb));
+}
+
 }  // namespace test
 }  // namespace cvc5::internal

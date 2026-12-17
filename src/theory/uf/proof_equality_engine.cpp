@@ -516,6 +516,14 @@ void ProofEqEngine::explainWithProof(Node lit,
   {
     if (atom[0] == atom[1])
     {
+      if (polarity)
+      {
+        // Justify lit by REFL in curr. Otherwise, curr may justify lit via a
+        // proof generator, if lit was asserted as an internal fact, in which
+        // case the premises of that fact would become free assumptions that
+        // are not part of the explanation.
+        curr->addStep(lit, ProofRule::REFL, {}, {atom[0]});
+      }
       return;
     }
     Assert(d_ee.hasTerm(atom[0]));
