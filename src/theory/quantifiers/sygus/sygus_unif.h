@@ -168,6 +168,8 @@ class SygusUnif : protected EnvObj
    */
   virtual Node constructBestConditional(Node ce,
                                         const std::vector<Node>& conds);
+  /** Map a random draw in [0, 1] to one of n choices (n > 0). */
+  static size_t getConditionalIndex(size_t n, double r);
   /** Heuristically choose the best string to concatenate from strs to the
    * solution in context x, currently random
    * incr stores the vector of indices that are incremented by this solution in

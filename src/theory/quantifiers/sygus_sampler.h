@@ -175,14 +175,14 @@ class SygusSampler : protected EnvObj, public LazyTrieEvaluator
   {
    public:
     /** add pt to this trie, returns true if pt is not a duplicate. */
-    bool add(std::vector<Node>& pt);
+    bool add(const std::vector<Node>& pt);
 
    private:
+    /** True if a sample point ends here, including the empty point. */
+    bool d_terminal = false;
     /** the children of this node */
     std::map<Node, PtTrie> d_children;
   };
-  /** a trie for samples */
-  PtTrie d_samples_trie;
   /** the sygus type for this sampler (if applicable). */
   TypeNode d_ftn;
   /** whether we are registering terms of sygus types with this sampler */

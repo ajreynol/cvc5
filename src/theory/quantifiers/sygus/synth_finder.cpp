@@ -31,6 +31,25 @@ namespace cvc5::internal {
 namespace theory {
 namespace quantifiers {
 
+/**
+ * A callback that does not do symmetry breaking based on rewriting.
+ */
+class SygusEnumeratorCallbackNoSym : public SygusEnumeratorCallback
+{
+ public:
+  SygusEnumeratorCallbackNoSym(Env& env) : SygusEnumeratorCallback(env) {}
+
+ protected:
+  /**
+   * Get the cache value for the given candidate, which returns bn itself,
+   * without invoking the rewriter.
+   */
+  Node getCacheValue(CVC5_UNUSED const Node& n, const Node& bn) override
+  {
+    return bn;
+  }
+};
+
 SynthFinder::SynthFinder(Env& env) : EnvObj(env), d_current(nullptr) {}
 
 void SynthFinder::initialize(modes::FindSynthTarget fst, const TypeNode& gtn)
@@ -49,9 +68,16 @@ void SynthFinder::initialize(modes::FindSynthTarget fst, const TypeNode& gtn)
   d_bufferIndex = 0;
   d_buffer.clear();
 
-  // initialize the enumerator with the given callback, which also will ensure
-  // that expanded definition forms are set on gtn.
-  d_enum.reset(new SygusTermEnumerator(d_env, gtn, d_ecb.get()));
+  // The enumerator borrows its callback. When verifying rewrites we must
+  // enumerate even terms that rewrite to a value we have already seen.
+  d_enum.reset();
+  d_ecb.reset();
+  if (d_fstu == modes::FindSynthTarget::REWRITE_UNSOUND)
+  {
+    d_ecb = std::make_unique<SygusEnumeratorCallbackNoSym>(d_env);
+  }
+  // Set up expanded definitions on gtn before initializing the sampler.
+  d_enum = std::make_unique<SygusTermEnumerator>(d_env, gtn, d_ecb.get());
 
   // initialize the expression miner
   initializeInternal(d_fstu, gtn);
@@ -74,25 +100,6 @@ Node SynthFinder::getCurrent()
   }
   return runNext(curr, d_fstu);
 }
-
-/**
- * A callback that does not do symmetry breaking based on rewriting.
- */
-class SygusEnumeratorCallbackNoSym : public SygusEnumeratorCallback
-{
- public:
-  SygusEnumeratorCallbackNoSym(Env& env) : SygusEnumeratorCallback(env) {}
-
- protected:
-  /**
-   * Get the cache value for the given candidate, which returns bn itself,
-   * without invoking the rewriter.
-   */
-  Node getCacheValue(CVC5_UNUSED const Node& n, const Node& bn) override
-  {
-    return bn;
-  }
-};
 
 void SynthFinder::initializeInternal(modes::FindSynthTarget fst,
                                      const TypeNode& gtn)
@@ -130,13 +137,6 @@ void SynthFinder::initializeInternal(modes::FindSynthTarget fst,
   {
     d_sampler.reset(new SygusSampler(d_env));
     d_sampler->initializeSygus(gtn, nsamples);
-  }
-
-  // initialize the sygus enumerator callback if necessary
-  d_ecb = nullptr;
-  if (fst == modes::FindSynthTarget::REWRITE_UNSOUND)
-  {
-    d_ecb.reset(new SygusEnumeratorCallbackNoSym(d_env));
   }
 
   // now, setup the handlers

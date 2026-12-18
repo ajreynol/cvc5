@@ -12,6 +12,7 @@
 
 #include "theory/datatypes/sygus_datatype_utils.h"
 
+#include <algorithm>
 #include <sstream>
 
 #include "expr/dtype.h"
@@ -579,11 +580,12 @@ TypeNode generalizeSygusType(TypeNode sdt)
   {
     return sdt;
   }
-  std::vector<Node> svec;
+  // The sampler uses variable order when filtering candidate rewrites.
+  std::vector<Node> svec(syms.begin(), syms.end());
+  std::sort(svec.begin(), svec.end());
   std::vector<Node> vars;
-  for (const Node& s : syms)
+  for (const Node& s : svec)
   {
-    svec.push_back(s);
     vars.push_back(NodeManager::mkBoundVar(s.getName(), s.getType()));
   }
   return substituteAndGeneralizeSygusType(sdt, svec, vars);

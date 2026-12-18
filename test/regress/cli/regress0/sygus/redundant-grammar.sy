@@ -1,0 +1,14 @@
+; REQUIRES: no-competition
+; COMMAND-LINE: -o sygus-grammar
+; EXPECT: (sygus-grammar f ((B Bool) (I Int) )((B Bool ((>= I I) (>= I 0) (not B)))(I Int (x 0 1))))
+; EXPECT: (
+; EXPECT: (define-fun f ((x Int)) Bool (>= x 0))
+; EXPECT: )
+(set-logic LIA)
+(synth-fun f ((x Int)) Bool
+  ((B Bool) (I Int))
+  ((B Bool ((>= I I) (<= I I) (>= I 0) (<= 0 I) (not B)))
+   (I Int (x 0 1 (+ x 0)))))
+(declare-var y Int)
+(constraint (= (f y) (>= y 0)))
+(check-synth)

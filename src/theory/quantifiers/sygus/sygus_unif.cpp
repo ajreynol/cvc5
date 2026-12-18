@@ -87,12 +87,15 @@ Node SygusUnif::constructBestConditional(CVC5_UNUSED Node ce,
 {
   Assert(!conds.empty());
   double r = Random::getRandom().pick<double>(0.0, 1.0);
-  unsigned cindex = r * conds.size();
-  if (cindex > conds.size())
-  {
-    cindex = conds.size() - 1;
-  }
-  return conds[cindex];
+  return conds[getConditionalIndex(conds.size(), r)];
+}
+
+size_t SygusUnif::getConditionalIndex(size_t n, double r)
+{
+  Assert(n > 0);
+  // The draw or its product with n may round up to the upper endpoint.
+  size_t index = r * n;
+  return index >= n ? n - 1 : index;
 }
 
 Node SygusUnif::constructBestStringToConcat(

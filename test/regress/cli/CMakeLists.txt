@@ -2767,6 +2767,7 @@ set(regress_0_tests
   regress0/sygus/dt-sel-parse1.sy
   regress0/sygus/feasible-trivial.sy
   regress0/sygus/find-synth-next.smt2
+  regress0/sygus/find-synth-rewrite-unsound.smt2
   regress0/sygus/General_plus10.sy
   regress0/sygus/hd-05-d1-prog-nogrammar.sy
   regress0/sygus/ho-occ-synth-fun.sy
@@ -2805,6 +2806,7 @@ set(regress_0_tests
   regress0/sygus/print-define-fun.sy
   regress0/sygus/print-enumerator.sy
   regress0/sygus/print-grammar.sy
+  regress0/sygus/redundant-grammar.sy
   regress0/sygus/print-sygus-gterm.sy
   regress0/sygus/productive-shared-nt-dag.sy
   regress0/sygus/proj-issue464-rr-option.smt2

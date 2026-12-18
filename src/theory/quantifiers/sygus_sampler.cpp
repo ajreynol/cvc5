@@ -169,6 +169,7 @@ void SygusSampler::initializeSygus(TypeNode ftn, unsigned nsamples)
 void SygusSampler::initializeSamples(unsigned nsamples)
 {
   d_samples.clear();
+  PtTrie samplesTrie;
   std::vector<TypeNode> types;
   for (const Node& v : d_vars)
   {
@@ -186,8 +187,8 @@ void SygusSampler::initializeSamples(unsigned nsamples)
     }
   }
 
-  unsigned nduplicates = 0;
-  for (unsigned i = 0; i < nsamples; i++)
+  uint64_t nduplicates = 0;
+  while (d_samples.size() < nsamples)
   {
     std::vector<Node> sample_pt;
     for (unsigned j = 0, size = types.size(); j < size; j++)
@@ -221,11 +222,11 @@ void SygusSampler::initializeSamples(unsigned nsamples)
       }
       sample_pt.push_back(r);
     }
-    if (d_samples_trie.add(sample_pt))
+    if (samplesTrie.add(sample_pt))
     {
       if (TraceIsOn("sygus-sample"))
       {
-        Trace("sygus-sample") << "Sample point #" << i << " : ";
+        Trace("sygus-sample") << "Sample point #" << d_samples.size() << " : ";
         for (const Node& r : sample_pt)
         {
           Trace("sygus-sample") << r << " ";
@@ -236,13 +237,12 @@ void SygusSampler::initializeSamples(unsigned nsamples)
     }
     else
     {
-      i--;
       nduplicates++;
-      if (nduplicates == nsamples * 10)
+      if (nduplicates == 10ULL * nsamples)
       {
         Trace("sygus-sample")
-            << "...WARNING: excessive duplicates, cut off sampling at " << i
-            << "/" << nsamples << " points." << std::endl;
+            << "...WARNING: excessive duplicates, cut off sampling at "
+            << d_samples.size() << "/" << nsamples << " points." << std::endl;
         break;
       }
     }
@@ -251,15 +251,19 @@ void SygusSampler::initializeSamples(unsigned nsamples)
   d_trie.clear();
 }
 
-bool SygusSampler::PtTrie::add(std::vector<Node>& pt)
+bool SygusSampler::PtTrie::add(const std::vector<Node>& pt)
 {
   PtTrie* curr = this;
-  for (unsigned i = 0, size = pt.size(); i < size; i++)
+  for (const Node& v : pt)
   {
-    curr = &(curr->d_children[pt[i]]);
+    curr = &curr->d_children[v];
   }
-  bool retVal = curr->d_children.empty();
-  return retVal;
+  if (curr->d_terminal)
+  {
+    return false;
+  }
+  curr->d_terminal = true;
+  return true;
 }
 
 Node SygusSampler::registerTerm(Node n, bool forceKeep)

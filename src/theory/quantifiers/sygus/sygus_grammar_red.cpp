@@ -87,11 +87,10 @@ void SygusRedundantCons::initialize(TermDbSygus* tds, TypeNode tn)
     else
     {
       // It is a builtin (possibly) ground term. Its children do not correspond
-      // one-to-one with the arugments of the constructor. Hence, we consider
-      // only g itself as a variant.
-      glist.push_back(g);
+      // one-to-one with the arguments of the constructor. Compare just its
+      // extended rewrite with the rewritten variants of earlier constructors.
+      glist.push_back(extendedRewrite(g));
     }
-    // call the extended rewriter
     bool red = false;
     for (const Node& gr : glist)
     {
