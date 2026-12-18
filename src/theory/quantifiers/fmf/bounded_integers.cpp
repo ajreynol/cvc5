@@ -20,6 +20,7 @@
 #include "expr/skolem_manager.h"
 #include "options/datatypes_options.h"
 #include "options/quantifiers_options.h"
+#include "options/sets_options.h"
 #include "theory/arith/arith_msum.h"
 #include "theory/datatypes/theory_datatypes_utils.h"
 #include "theory/decision_manager.h"
@@ -44,8 +45,17 @@ BoundedIntegers::IntRangeDecisionHeuristic::IntRangeDecisionHeuristic(
       d_range(r),
       d_ranges_proxied(userContext())
 {
-  // we require a proxy if the term is set.card
-  if (options().quantifiers.fmfBoundLazy || r.getKind() == Kind::SET_CARD)
+  if (r.getType().isSet())
+  {
+    // Without integer arithmetic we use one Boolean per size instead.
+    if (logicInfo().isTheoryEnabled(THEORY_ARITH)
+        && logicInfo().areIntegersUsed())
+    {
+      d_proxy_range =
+          NodeManager::mkDummySkolem("pbir", nodeManager()->integerType());
+    }
+  }
+  else if (options().quantifiers.fmfBoundLazy)
   {
     d_proxy_range =
         isProxy ? r : NodeManager::mkDummySkolem("pbir", r.getType());
@@ -63,6 +73,11 @@ BoundedIntegers::IntRangeDecisionHeuristic::IntRangeDecisionHeuristic(
 Node BoundedIntegers::IntRangeDecisionHeuristic::mkLiteral(unsigned n)
 {
   NodeManager* nm = nodeManager();
+  if (d_proxy_range.isNull())
+  {
+    Assert(d_range.getType().isSet());
+    return NodeManager::mkDummySkolem("pbir", nm->booleanType());
+  }
   Node cn = nm->mkConstInt(Rational(n == 0 ? 0 : n - 1));
   return nm->mkNode(n == 0 ? Kind::LT : Kind::LEQ, d_proxy_range, cn);
 }
@@ -86,7 +101,7 @@ Node BoundedIntegers::IntRangeDecisionHeuristic::proxyCurrentRangeLemma()
   NodeManager* nm = nodeManager();
   Node currLit = getLiteral(curr);
   Node lit;
-  if (d_range.getKind() == Kind::SET_CARD)
+  if (d_range.getType().isSet())
   {
     // Instead of introducing (set.card s) < n, we introduce the literal
     // s = characteristicSet(s, n-1) for n>0 and false for n=0. We do this
@@ -98,8 +113,8 @@ Node BoundedIntegers::IntRangeDecisionHeuristic::proxyCurrentRangeLemma()
     else
     {
       Node cset = sets::NormalForm::getCharacteristicSet(
-          nodeManager(), d_range[0], curr - 1);
-      lit = d_range[0].eqNode(cset);
+          nodeManager(), d_range, curr - 1);
+      lit = d_range.eqNode(cset);
     }
   }
   else
@@ -524,10 +539,19 @@ void BoundedIntegers::checkOwnership(Node f)
           setBoundVar = true;
           d_setm_range[f][v] = bound_lit_map[2][v][1];
           d_setm_range_lit[f][v] = bound_lit_map[2][v];
-          Node cardTerm = nm->mkNode(Kind::SET_CARD, d_setm_range[f][v]);
-          // Note that we avoid reasoning about cardinality by eagerly
-          // eliminating set.card for literals as they are introduced.
-          d_range[f][v] = cardTerm;
+          Node set = d_setm_range[f][v];
+          if (!expr::hasBoundVar(set))
+          {
+            // Ground sets can be minimized using characteristic sets.
+            d_range[f][v] = set;
+          }
+          else if (options().sets.setsCardExp
+                   && logicInfo().isTheoryEnabled(THEORY_ARITH)
+                   && logicInfo().areIntegersUsed())
+          {
+            // Minimizing a dependent range requires cardinality lemmas.
+            d_range[f][v] = nm->mkNode(Kind::SET_CARD, set);
+          }
           Trace("bound-int") << "Variable " << v
                              << " is bound because of set membership literal "
                              << bound_lit_map[2][v] << std::endl;
@@ -819,7 +843,7 @@ bool BoundedIntegers::isGroundRange(Node q, Node v)
 Node BoundedIntegers::getSetRange(Node q, Node v, RepSetIterator* rsi)
 {
   Node sr = d_setm_range[q][v];
-  if (d_nground_range[q].find(v) != d_nground_range[q].end())
+  if (expr::hasBoundVar(sr))
   {
     Trace("bound-int-rsi-debug")
         << sr << " is non-ground, apply substitution..." << std::endl;
@@ -925,6 +949,12 @@ bool BoundedIntegers::getRsiSubsitution(Node q,
     subs.push_back(t);
   }
 
+  // A dependent set without a minimization strategy still needs the
+  // substitution above, but has no proxy to constrain.
+  if (d_bound_type[q][v] == BOUND_SET_MEMBER && !d_nground_range[q].count(v))
+  {
+    return true;
+  }
   // check if it has been instantiated
   if (!vars.empty() && !d_bnd_it[q][v].hasInstantiated(subs))
   {

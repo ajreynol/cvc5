@@ -998,6 +998,9 @@ set(regress_0_tests
   regress0/fmf/array_card.smt2
   regress0/fmf/Arrow_Order-smtlib.778341.smtv1.smt2
   regress0/fmf/bounded_sets.smt2
+  regress0/fmf/bounded-sets-dependent-no-card.smt2
+  regress0/fmf/bounded-sets-dependent-uffs.smt2
+  regress0/fmf/bounded-sets-ground-uffs.smt2
   regress0/fmf/bug-041417-set-options.cvc.smt2
   regress0/fmf/bug782.smt2
   regress0/fmf/cruanes-no-minimal-unk.smt2

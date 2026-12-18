@@ -119,7 +119,7 @@ class BoundedIntegers : public QuantifiersModule
     Node proxyCurrentRangeLemma();
 
    private:
-    /** The range we are minimizing */
+    /** The integer or ground set whose size we are minimizing. */
     Node d_range;
     /** a proxy of the range
      *
@@ -130,7 +130,8 @@ class BoundedIntegers : public QuantifiersModule
      * advantage of this is that we avoid unfairness, say, if t is constrained
      * to be strictly greater c. Then, at full effort check, we add "proxy
      * lemmas" of the form: (t <= c) <=> (x <= c) for the current minimal
-     * upper bound c for x.
+     * upper bound c for x. For a ground set in a logic without integers
+     * this is null and each size has its own Boolean decision literal.
      */
     Node d_proxy_range;
     /** ranges that have been proxied
