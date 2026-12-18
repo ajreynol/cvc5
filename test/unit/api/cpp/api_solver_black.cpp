@@ -1434,17 +1434,49 @@ TEST_F(TestApiBlackSolver, getProofAndProofToString)
   ASSERT_FALSE(proofs.empty());
   ASSERT_NO_THROW(printedProof = d_solver->proofToString(proofs[0]));
   ASSERT_FALSE(printedProof.empty());
-  ASSERT_NO_THROW(printedProof = d_solver->proofToString(
-                      proofs[0], modes::ProofFormat::ALETHE));
-  ASSERT_FALSE(printedProof.empty());
+  if (d_solver->getOption("safe-mode") != "safe")
+  {
+    ASSERT_NO_THROW(printedProof = d_solver->proofToString(
+                        proofs[0], modes::ProofFormat::ALETHE));
+    ASSERT_FALSE(printedProof.empty());
+  }
   ASSERT_NO_THROW(proofs = d_solver->getProof(modes::ProofComponent::SAT));
   ASSERT_NO_THROW(printedProof = d_solver->proofToString(
                       proofs[0], modes::ProofFormat::NONE));
   ASSERT_FALSE(printedProof.empty());
 }
 
+TEST_F(TestApiBlackSolver, safeProofOutput)
+{
+  if (d_solver->getOption("safe-mode") == "unrestricted")
+  {
+    d_solver->setOption("safe-mode", "safe");
+  }
+  if (d_solver->getOption("safe-mode") != "safe")
+  {
+    GTEST_SKIP();
+  }
+  ASSERT_THROW(d_solver->setOption("output", "normalize"), CVC5ApiException);
+  d_solver->setOption("produce-proofs", "true");
+  d_solver->assertFormula(d_tm.mkFalse());
+  ASSERT_TRUE(d_solver->checkSat().isUnsat());
+  const Proof p = d_solver->getProof().at(0);
+  ASSERT_FALSE(d_solver->proofToString(p).empty());
+  ASSERT_FALSE(d_solver->proofToString(p, modes::ProofFormat::CPC).empty());
+  ASSERT_THROW(d_solver->proofToString(p, modes::ProofFormat::DOT),
+               CVC5ApiException);
+  ASSERT_THROW(d_solver->proofToString(p, modes::ProofFormat::ALETHE),
+               CVC5ApiException);
+  const Proof sat = d_solver->getProof(modes::ProofComponent::SAT).at(0);
+  ASSERT_FALSE(d_solver->proofToString(sat, modes::ProofFormat::NONE).empty());
+}
+
 TEST_F(TestApiBlackSolver, proofToStringAssertionNames)
 {
+  if (d_solver->getOption("safe-mode") == "safe")
+  {
+    GTEST_SKIP() << "Alethe output is unavailable in safe mode";
+  }
   d_solver->setOption("produce-proofs", "true");
 
   std::vector<Proof> proofs;

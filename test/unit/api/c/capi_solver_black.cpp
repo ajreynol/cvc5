@@ -1752,9 +1752,12 @@ TEST_F(TestCApiBlackSolver, get_proof_and_proof_to_string)
   std::string proof_str = cvc5_proof_to_string(
       d_solver, proofs[0], CVC5_PROOF_FORMAT_DEFAULT, 0, nullptr, nullptr);
   ASSERT_FALSE(proof_str.empty());
-  proof_str = cvc5_proof_to_string(
-      d_solver, proofs[0], CVC5_PROOF_FORMAT_ALETHE, 0, nullptr, nullptr);
-  ASSERT_FALSE(proof_str.empty());
+  if (std::string(cvc5_get_option(d_solver, "safe-mode")) != "safe")
+  {
+    proof_str = cvc5_proof_to_string(
+        d_solver, proofs[0], CVC5_PROOF_FORMAT_ALETHE, 0, nullptr, nullptr);
+    ASSERT_FALSE(proof_str.empty());
+  }
   proofs = cvc5_get_proof(d_solver, CVC5_PROOF_COMPONENT_SAT, &size);
   proof_str = cvc5_proof_to_string(
       d_solver, proofs[0], CVC5_PROOF_FORMAT_NONE, 0, nullptr, nullptr);
@@ -1763,6 +1766,10 @@ TEST_F(TestCApiBlackSolver, get_proof_and_proof_to_string)
 
 TEST_F(TestCApiBlackSolver, proof_to_string_assertion_names)
 {
+  if (std::string(cvc5_get_option(d_solver, "safe-mode")) == "safe")
+  {
+    GTEST_SKIP() << "Alethe output is unavailable in safe mode";
+  }
   cvc5_set_option(d_solver, "produce-proofs", "true");
 
   Cvc5Term x = cvc5_mk_const(d_tm, d_uninterpreted, "x");

@@ -1,4 +1,5 @@
-; COMMAND-LINE: -o normalize --preprocess-only 
+; REQUIRES: no-safe-mode
+; COMMAND-LINE: -o normalize --preprocess-only
 ; EXPECT: ;; normalize start
 ; EXPECT: (set-logic ALL)
 ; EXPECT: (declare-fun v00000000 () Int)

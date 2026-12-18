@@ -961,8 +961,11 @@ class SolverTest
     assertNotEquals(0, proofs.length);
     String printedProof = d_solver.proofToString(proofs[0]);
     assertFalse(printedProof.isEmpty());
-    printedProof = d_solver.proofToString(proofs[0], ProofFormat.ALETHE);
-    assertFalse(printedProof.isEmpty());
+    if (!d_solver.getOption("safe-mode").equals("safe"))
+    {
+      printedProof = d_solver.proofToString(proofs[0], ProofFormat.ALETHE);
+      assertFalse(printedProof.isEmpty());
+    }
 
     proofs = d_solver.getProof(ProofComponent.SAT);
     assertNotEquals(0, proofs.length);
@@ -973,6 +976,7 @@ class SolverTest
   @Test
   void proofToStringAssertionNames()
   {
+    Assumptions.assumeFalse(d_solver.getOption("safe-mode").equals("safe"));
     d_solver.setOption("produce-proofs", "true");
 
     Sort uSort = d_tm.mkUninterpretedSort("u");

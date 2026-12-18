@@ -7722,6 +7722,11 @@ std::string Solver::proofToString(
     const std::map<cvc5::Term, std::string>& assertionNames) const
 {
   CVC5_API_TRY_CATCH_BEGIN;
+  CVC5_API_CHECK(d_slv->getOptions().base.safeMode
+                     != internal::options::SafeMode::SAFE
+                 || (format != modes::ProofFormat::DOT
+                     && format != modes::ProofFormat::ALETHE))
+      << "proof format " << format << " is not supported in safe mode";
   //////// all checks before this line
   std::ostringstream ss;
   // convert the map's domain to use nodes rather than terms

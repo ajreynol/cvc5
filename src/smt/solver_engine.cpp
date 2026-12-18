@@ -2405,6 +2405,16 @@ void SolverEngine::setOption(const std::string& key,
                              const std::string& value,
                              bool fromUser)
 {
+  // Normalization bypasses solving and cannot produce a proof. Check both
+  // orders so that the output tag cannot be enabled before entering safe mode.
+  if (fromUser
+      && ((key == "output" && value == "normalize"
+           && options().base.safeMode == options::SafeMode::SAFE)
+          || (key == "safe-mode" && value == "safe"
+              && d_env->isOutputOn(OutputTag::NORMALIZE))))
+  {
+    throw FatalOptionException("cannot use -o normalize in safe mode.");
+  }
   if (fromUser && options().base.safeMode != options::SafeMode::UNRESTRICTED)
   {
     const char* modeName = options().base.safeMode == options::SafeMode::STABLE

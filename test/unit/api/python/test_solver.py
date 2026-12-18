@@ -624,8 +624,9 @@ def test_get_unsat_core_and_proof_to_string(tm, solver):
     assert len(proofs) > 0
     printedProof = solver.proofToString(proofs[0])
     assert len(printedProof) > 0
-    printedProof = solver.proofToString(proofs[0], ProofFormat.ALETHE)
-    assert len(printedProof) > 0
+    if solver.getOption("safe-mode") != "safe":
+        printedProof = solver.proofToString(proofs[0], ProofFormat.ALETHE)
+        assert len(printedProof) > 0
 
     proofs = solver.getProof(ProofComponent.SAT)
     printedProof = solver.proofToString(proofs[0], ProofFormat.NONE)
@@ -633,6 +634,8 @@ def test_get_unsat_core_and_proof_to_string(tm, solver):
 
 
 def test_proof_to_string_assertion_names(tm, solver):
+    if solver.getOption("safe-mode") == "safe":
+        pytest.skip("Alethe output is unavailable in safe mode")
     solver.setOption("produce-proofs", "true")
     uSort = tm.mkUninterpretedSort("u")
     x = tm.mkConst(uSort, "x")
