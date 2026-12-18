@@ -1365,7 +1365,7 @@ Node ExtendedRewriter::extendedRewriteEqChain(
   }
   // check subsumptions
   // sort by #atoms
-  std::sort(atom_count.begin(), atom_count.end(), sortPairSecond);
+  std::stable_sort(atom_count.begin(), atom_count.end(), sortPairSecond);
   if (TraceIsOn("ext-rew-eqchain"))
   {
     for (const std::pair<Node, unsigned>& ac : atom_count)
@@ -1376,14 +1376,15 @@ Node ExtendedRewriter::extendedRewriteEqChain(
     Trace("ext-rew-eqchain") << "  eqchain-simplify: compute subsumptions...\n";
   }
   SimpSubsumeTrie sst;
-  for (std::pair<const Node, bool>& cp : cstatus)
+  // The trie only finds subsets among clauses already inserted.
+  for (const auto& ac : atom_count)
   {
-    if (!cp.second)
+    Node c = ac.first;
+    if (!cstatus.at(c))
     {
       // already eliminated
       continue;
     }
-    Node c = cp.first;
     std::map<Node, std::map<Node, bool> >::iterator itc = atoms.find(c);
     Assert(itc != atoms.end());
     Trace("ext-rew-eqchain")

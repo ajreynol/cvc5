@@ -87,6 +87,34 @@ class TestTheoryWhiteSequencesRewriter : public TestSmt
   }
 };
 
+TEST_F(TestTheoryWhiteSequencesRewriter, safeApproximation)
+{
+  Node x = d_nodeManager->mkVar("x", d_nodeManager->integerType());
+  Node s = d_nodeManager->mkVar("s", d_nodeManager->stringType());
+  Node zero = d_nodeManager->mkConstInt(Rational(0));
+  Node one = d_nodeManager->mkConstInt(Rational(1));
+  auto geq = [&](Node a) { return d_nodeManager->mkNode(Kind::GEQ, a, zero); };
+  auto rule = ProofRewriteRule::ARITH_STRING_PRED_SAFE_APPROX;
+  EXPECT_TRUE(d_rewriter->rewriteViaRule(rule, geq(x)).isNull());
+  Node len = d_nodeManager->mkNode(Kind::STRING_LENGTH, s);
+  EXPECT_TRUE(d_rewriter->rewriteViaRule(rule, geq(len)).isNull());
+  Node stoi = d_nodeManager->mkNode(Kind::STRING_STOI, s);
+  Node minusOne = d_nodeManager->mkConstInt(Rational(-1));
+  EXPECT_EQ(d_rewriter->rewriteViaRule(
+                rule, geq(d_nodeManager->mkNode(Kind::ADD, one, stoi))),
+            geq(d_nodeManager->mkNode(Kind::ADD, one, minusOne)));
+}
+
+TEST_F(TestTheoryWhiteSequencesRewriter, recursiveApproximation)
+{
+  TypeNode integer = d_nodeManager->integerType();
+  Node x = d_nodeManager->mkVar("x", integer);
+  Node y = d_nodeManager->mkVar("y", integer);
+  Node product = d_nodeManager->mkNode(Kind::NONLINEAR_MULT, x, y);
+  EXPECT_FALSE(d_arithEntail->check(product));
+  EXPECT_FALSE(d_arithEntail->check(product));
+}
+
 TEST_F(TestTheoryWhiteSequencesRewriter, check_entail_length_one)
 {
   StringsEntail& se = d_seqRewriter->getStringsEntail();

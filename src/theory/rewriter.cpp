@@ -277,12 +277,12 @@ Node Rewriter::rewriteTo(theory::TheoryId theoryId,
           Trace("rewriter-debug") << "Pre-Rewrite: " << rewriteStackTop.d_node
                                   << " to " << newNode << std::endl;
           TheoryId newTheory = theoryOf(newNode);
-          rewriteStackTop.d_node = newNode;
-          rewriteStackTop.d_theoryId = newTheory;
           Assert(newNode.getType().isComparableTo(
               rewriteStackTop.d_node.getType()))
               << "Pre-rewriting " << rewriteStackTop.d_node << " to " << newNode
               << " does not preserve type";
+          rewriteStackTop.d_node = newNode;
+          rewriteStackTop.d_theoryId = newTheory;
           // In the pre-rewrite, if changing theories, we just call the other
           // theories pre-rewrite. If the kind of the node was changed, then we
           // pre-rewrite again.

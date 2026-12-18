@@ -33,6 +33,19 @@ class TestTheoryWhiteArithPolyNorm : public TestSmt
   void SetUp() override { TestSmt::SetUp(); }
 };
 
+TEST_F(TestTheoryWhiteArithPolyNorm, mixedMonomials)
+{
+  Node i = d_nodeManager->mkVar("i", d_nodeManager->integerType());
+  Node r = d_nodeManager->mkVar("r", d_nodeManager->realType());
+  Node sum = d_nodeManager->mkNode(Kind::ADD,
+                                   d_nodeManager->mkNode(Kind::MULT, r, r),
+                                   d_nodeManager->mkNode(Kind::TO_REAL, i));
+  Node n = d_nodeManager->mkNode(Kind::NEG, sum);
+  Node normalized = PolyNorm::getPolyNorm(n);
+  EXPECT_EQ(normalized.getType(true), n.getType(true));
+  EXPECT_TRUE(PolyNorm::isArithPolyNorm(n, normalized));
+}
+
 TEST_F(TestTheoryWhiteArithPolyNorm, check_poly_norm_int)
 {
   TypeNode intType = d_nodeManager->integerType();

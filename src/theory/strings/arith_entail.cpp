@@ -572,12 +572,17 @@ Node ArithEntail::findApproxInternal(Node ar, bool isSimple)
     }
     Trace("strings-ent-approx") << "-----------------" << std::endl;
   }
+  // Compare in the form used by the recursive check. In particular,
+  // polynomial normalization can turn NONLINEAR_MULT into MULT, which the
+  // rewriter turns back into the original product.
+  if (!isSimple)
+  {
+    aar = rewriteArith(aar);
+  }
   if (aar == ar)
   {
     Trace("strings-ent-approx-debug")
         << "...approximation had no effect" << std::endl;
-    // this should never happen, but we avoid the infinite loop for sanity here
-    DebugUnhandled();
     return Node::null();
   }
   // Check entailment on the approximation of ar.
@@ -588,7 +593,7 @@ Node ArithEntail::findApproxInternal(Node ar, bool isSimple)
   // len( substr( x, 0, n ) ) as len( x ). In this example, we can infer
   // that len( replace( x ++ y, substr( x, 0, n ), z ) ) >= len( y ) in two
   // steps.
-  if (check(aar, false, isSimple))
+  if (isSimple ? checkSimple(aar) : !findApprox(aar, false).isNull())
   {
     Trace("strings-ent-approx")
         << "*** StrArithApprox: showed " << ar

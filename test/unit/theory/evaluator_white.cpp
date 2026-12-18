@@ -31,6 +31,17 @@ class TestTheoryWhiteEvaluator : public TestSmt
 {
 };
 
+TEST_F(TestTheoryWhiteEvaluator, equivalentRewrite)
+{
+  Node p = d_nodeManager->mkVar("p", d_nodeManager->booleanType());
+  Node t = d_nodeManager->mkConst(true);
+  Node disj = d_nodeManager->mkNode(Kind::OR, p.notNode(), p.notNode());
+  Node n = d_nodeManager->mkNode(Kind::ITE, p, t, disj);
+  // Rewriting the ITE first can leave (or p (not p)).
+  Evaluator eval(d_slvEngine->getEnv().getRewriter());
+  EXPECT_EQ(eval.eval(n, {}, {}), t);
+}
+
 TEST_F(TestTheoryWhiteEvaluator, simple)
 {
   TypeNode bv64Type = d_nodeManager->mkBitVectorType(64);

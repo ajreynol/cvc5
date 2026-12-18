@@ -201,7 +201,7 @@ Node ArithRewriter::rewriteViaRule(ProofRewriteRule id, const Node& n)
         theory::strings::ArithEntail ae(nodeManager(), nullptr);
         // must only use simple checks when computing the approximations
         Node approx = ae.findApprox(n[0], true);
-        if (approx != n[0])
+        if (!approx.isNull() && approx != n[0])
         {
           Trace("arith-rewriter-proof")
               << n[0] << " --> " << approx << " by safe approx" << std::endl;

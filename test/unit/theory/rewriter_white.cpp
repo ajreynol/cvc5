@@ -11,6 +11,7 @@
  */
 
 #include "test_smt.h"
+#include "theory/theory_rewriter.h"
 #include "util/rational.h"
 
 namespace cvc5::internal {
@@ -21,6 +22,49 @@ using namespace theory;
 class TestTheoryWhiteRewriter : public TestSmt
 {
 };
+
+#ifdef CVC5_ASSERTIONS
+TEST_F(TestTheoryWhiteRewriter, preRewriteType)
+{
+  struct BadRewriter : NoOpTheoryRewriter
+  {
+    BadRewriter(NodeManager* nm) : NoOpTheoryRewriter(nm, THEORY_BOOL) {}
+    RewriteResponse preRewrite(TNode n) override
+    {
+      return RewriteResponse(REWRITE_DONE,
+                             n.getNodeManager()->mkConstInt(Rational(0)));
+    }
+  };
+  Node p = d_nodeManager->mkVar("p", d_nodeManager->booleanType());
+  Rewriter* rr = d_slvEngine->getEnv().getRewriter();
+  ASSERT_DEATH(
+      {
+        BadRewriter bad(d_nodeManager.get());
+        rr->registerTheoryRewriter(THEORY_BOOL, &bad);
+        rr->rewrite(p.notNode());
+      },
+      "Pre-rewriting .* does not preserve type");
+}
+#endif
+
+TEST_F(TestTheoryWhiteRewriter, equalityChainSubsumption)
+{
+  Rewriter* rr = d_slvEngine->getEnv().getRewriter();
+  for (bool largerFirst : {true, false})
+  {
+    TypeNode boolean = d_nodeManager->booleanType();
+    Node a = d_nodeManager->mkVar("a", boolean);
+    Node b = d_nodeManager->mkVar("b", boolean);
+    Node c = d_nodeManager->mkVar("c", boolean);
+    Node first = largerFirst ? d_nodeManager->mkNode(Kind::OR, a, b, c)
+                             : d_nodeManager->mkNode(Kind::OR, a, b);
+    Node second = largerFirst ? d_nodeManager->mkNode(Kind::OR, a, b)
+                              : d_nodeManager->mkNode(Kind::OR, a, b, c);
+    Node expected = d_nodeManager->mkNode(Kind::OR, a, b, c.notNode());
+    EXPECT_EQ(rr->extendedRewrite(first.eqNode(second)),
+              rr->extendedRewrite(expected));
+  }
+}
 
 TEST_F(TestTheoryWhiteRewriter, deepFullRewrite)
 {

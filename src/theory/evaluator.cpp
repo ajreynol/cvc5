@@ -182,12 +182,17 @@ Node Evaluator::eval(TNode n,
     // always rewrite, which can change if the evaluation was not a constant
     ret = d_rr->rewrite(ret);
   }
-  // should be the same as substitution + rewriting, or possibly null if
-  // d_rr is nullptr or non-constant
-  Assert(ret.isNull() || !ret.isConst() || d_rr == nullptr
-         || ret
-                == d_rr->rewrite(n.substitute(
-                    args.begin(), args.end(), vals.begin(), vals.end())));
+#ifdef CVC5_ASSERTIONS
+  // Rewriting after substitution may leave a non-constant equivalent term.
+  // Compare only when both paths produced constants of the same type.
+  if (d_rr != nullptr && !ret.isNull() && ret.isConst())
+  {
+    Node rewritten = d_rr->rewrite(
+        n.substitute(args.begin(), args.end(), vals.begin(), vals.end()));
+    Assert(!rewritten.isConst() || rewritten.getType() != ret.getType()
+           || rewritten == ret);
+  }
+#endif
   return ret;
 }
 

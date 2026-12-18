@@ -277,7 +277,9 @@ Node PolyNorm::toNode(const TypeNode& tn) const
     }
     else
     {
-      Assert(t.getType().isComparableTo(tn));
+      // Normalization strips TO_REAL from integer monomials.
+      Assert(t.getType().isComparableTo(tn)
+             || (tn.isReal() && t.getType().isInteger()));
       sum.push_back(nm->mkNode(multKind, {coeff, t}));
     }
   }
