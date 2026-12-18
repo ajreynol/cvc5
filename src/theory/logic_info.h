@@ -290,6 +290,9 @@ class CVC5_EXPORT LogicInfo
   }
 
  private:
+  /** Parse a logic string into a newly constructed, empty logic. */
+  void parseLogicString(const std::string& logicString);
+
   /**
    * Checks if the given theory has already been registered.
    * If the theory is found to be a duplicate, throws an Exception

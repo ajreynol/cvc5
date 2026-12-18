@@ -202,8 +202,7 @@ struct StatisticHistogramValue : StatisticBaseValue
 /**
  * Holds the data for a `ReferenceStat`.
  * When the `ReferenceStat` is destroyed the current value is copied into
- * `d_committed`. Once `d_committed` is set, this value is returned, even if
- * the reference is still valid.
+ * `d_committed`. This value is returned until the statistic is rebound.
  */
 template <typename T>
 struct StatisticReferenceValue : StatisticBaseValue
@@ -286,8 +285,7 @@ struct StatisticReferenceValue : StatisticBaseValue
 /**
  * Holds the data for a `SizeStat`.
  * When the `SizeStat` is destroyed the current size is copied into
- * `d_committed`. Once `d_committed` is set, this value is returned, even if
- * the reference is still valid.
+ * `d_committed`. This value is returned until the statistic is rebound.
  */
 template <typename T>
 struct StatisticSizeValue : StatisticBaseValue

@@ -42,6 +42,30 @@ class TestUtilBlackStats : public TestEnv
 {
 };
 
+#ifdef CVC5_STATISTICS_ON
+TEST_F(TestUtilBlackStats, rebind)
+{
+  StatisticsRegistry reg(false, false, false);
+  {
+    int64_t value = 42;
+    std::vector<int> items(2);
+    auto ref = reg.registerReference("ref", value);
+    auto size = reg.registerSize("size", items);
+  }
+  EXPECT_EQ(reg.get("ref"), std::string("42"));
+  EXPECT_EQ(reg.get("size"), std::string("2"));
+
+  int64_t value = 1;
+  std::vector<int> items;
+  auto ref = reg.registerReference("ref", value);
+  auto size = reg.registerSize("size", items);
+  ++value;
+  items.push_back(0);
+  EXPECT_EQ(reg.get("ref"), std::string("2"));
+  EXPECT_EQ(reg.get("size"), std::string("1"));
+}
+#endif
+
 TEST_F(TestUtilBlackStats, stats)
 {
 #ifdef CVC5_STATISTICS_ON

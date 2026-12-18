@@ -111,6 +111,27 @@ class TestTheoryWhiteLogicInfo : public TestInternal
   }
 };
 
+TEST_F(TestTheoryWhiteLogicInfo, reparse)
+{
+  LogicInfo logic;
+  logic.setLogicString("HO_QF_UFLIRA");
+  logic.setLogicString("QF_NRA");
+  EXPECT_THROW(logic.setLogicString("QF_LIA_invalid"), Exception);
+  logic.lock();
+  eq(logic, LogicInfo("QF_NRA"));
+  EXPECT_FALSE(logic.areTranscendentalsUsed());
+}
+
+TEST_F(TestTheoryWhiteLogicInfo, disableEverything)
+{
+  LogicInfo logic;
+  logic.disableEverything();
+  ASSERT_FALSE(logic.isLocked());
+  logic.enableTheory(THEORY_UF);
+  logic.lock();
+  eq(logic, LogicInfo("QF_UF"));
+}
+
 TEST_F(TestTheoryWhiteLogicInfo, smtlib_logics)
 {
   LogicInfo info("QF_SAT");

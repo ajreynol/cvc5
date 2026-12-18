@@ -36,6 +36,31 @@ class TestTheoryWhiteTypeEnumerator : public TestSmt
 {
 };
 
+TEST_F(TestTheoryWhiteTypeEnumerator, isFinishedDoesNotDereference)
+{
+  struct CountingEnumerator : TypeEnumeratorBase<CountingEnumerator>
+  {
+    explicit CountingEnumerator(TypeNode type)
+        : TypeEnumeratorBase<CountingEnumerator>(type)
+    {
+    }
+    bool isFinished() override { return false; }
+    Node operator*() override
+    {
+      ++d_reads;
+      return getType().getNodeManager()->mkConst(false);
+    }
+    CountingEnumerator& operator++() override { return *this; }
+    size_t d_reads = 0;
+  };
+  auto* counter = new CountingEnumerator(d_nodeManager->booleanType());
+  TypeEnumerator te(counter);
+  EXPECT_FALSE(te.isFinished());
+  EXPECT_EQ(counter->d_reads, 0u);
+  EXPECT_EQ(*te, d_nodeManager->mkConst(false));
+  EXPECT_EQ(counter->d_reads, 1u);
+}
+
 TEST_F(TestTheoryWhiteTypeEnumerator, booleans)
 {
   TypeEnumerator te(d_nodeManager->booleanType());

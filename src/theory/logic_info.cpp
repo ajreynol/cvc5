@@ -58,25 +58,13 @@ LogicInfo::LogicInfo(std::string logicString)
       d_higherOrder(false),
       d_locked(false)
 {
-  setLogicString(logicString);
+  parseLogicString(logicString);
   lock();
 }
 
 LogicInfo::LogicInfo(const char* logicString)
-    : d_logicString(""),
-      d_theories(THEORY_LAST, false),
-      d_sharingTheories(0),
-      d_integers(false),
-      d_reals(false),
-      d_transcendentals(false),
-      d_linear(false),
-      d_differenceLogic(false),
-      d_cardinalityConstraints(false),
-      d_higherOrder(false),
-      d_locked(false)
+    : LogicInfo(std::string(logicString))
 {
-  setLogicString(logicString);
-  lock();
 }
 
 /** Is sharing enabled for this logic? */
@@ -459,12 +447,12 @@ void LogicInfo::setLogicString(std::string logicString)
 {
   PrettyCheckArgument(
       !d_locked, *this, "This LogicInfo is locked, and cannot be modified");
-  for (TheoryId id = THEORY_FIRST; id < THEORY_LAST; ++id)
-  {
-    d_theories[id] = false;  // ensure it's cleared
-  }
-  d_sharingTheories = 0;
+  // Parse from a clean state and preserve this logic if parsing fails.
+  *this = LogicInfo(logicString).getUnlockedCopy();
+}
 
+void LogicInfo::parseLogicString(const std::string& logicString)
+{
   // Below, ONLY use enableTheory()/disableTheory() rather than
   // accessing d_theories[] directly.  This makes sure to set up
   // sharing properly.
@@ -749,7 +737,7 @@ void LogicInfo::disableEverything()
 {
   PrettyCheckArgument(
       !d_locked, *this, "This LogicInfo is locked, and cannot be modified");
-  *this = LogicInfo("");
+  setLogicString("");
 }
 
 void LogicInfo::enableTheory(theory::TheoryId theory)

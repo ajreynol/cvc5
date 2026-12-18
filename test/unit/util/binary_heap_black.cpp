@@ -206,10 +206,10 @@ TEST_F(TestUtilBlackBinaryHeap, large_heap)
       // also every tenth insert somewhere in the middle
       handles.push_back(heap.push(Elem(x / 10)));
     }
-    // change a few
-    heap.update(handles[x / 10], 4 * (*handles[x / 10]).d_x);
-    heap.update(handles[x / 105], (*handles[x / 4]).d_x - 294);
-    heap.update(handles[x / 33], 6 * (*handles[x / 82]).d_x / 5 - 1);
+    // Bound repeated updates so the values cannot overflow.
+    heap.update(handles[x / 10], (4 * (*handles[x / 10]).d_x) % 100003);
+    heap.update(handles[x / 105], ((*handles[x / 4]).d_x - 294) % 100003);
+    heap.update(handles[x / 33], (6 * (*handles[x / 82]).d_x / 5 - 1) % 100003);
     ASSERT_EQ(heap.size(), size_t(x) + ((x + 4) / 10) + 200);
   }
   ASSERT_EQ(heap.size(), 11199u);

@@ -127,6 +127,7 @@ class ReferenceStat
     static_assert(std::is_same_v<T, TT>, "Incorrect type for ReferenceStat");
     if constexpr (configuration::isStatisticsBuild())
     {
+      d_data->d_committed.reset();
       d_data->d_value = &t;
     }
   }
@@ -175,6 +176,7 @@ class SizeStat
   {
     if constexpr (configuration::isStatisticsBuild())
     {
+      d_data->d_committed.reset();
       d_data->d_value = &t;
     }
   }

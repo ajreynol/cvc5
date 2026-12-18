@@ -32,8 +32,6 @@ class SetEnumerator : public TypeEnumeratorBase<SetEnumerator>
 {
  public:
   SetEnumerator(TypeNode type, TypeEnumeratorProperties* tep = nullptr);
-  SetEnumerator(const SetEnumerator& enumerator);
-  ~SetEnumerator();
 
   Node operator*() override;
 

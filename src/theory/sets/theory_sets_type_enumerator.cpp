@@ -29,18 +29,6 @@ SetEnumerator::SetEnumerator(TypeNode type, TypeEnumeratorProperties* tep)
   d_currentSet = d_nodeManager->mkConst(EmptySet(type));
 }
 
-SetEnumerator::SetEnumerator(const SetEnumerator& enumerator)
-    : TypeEnumeratorBase<SetEnumerator>(enumerator.getType()),
-      d_nodeManager(enumerator.d_nodeManager),
-      d_elementEnumerator(enumerator.d_elementEnumerator),
-      d_isFinished(enumerator.d_isFinished),
-      d_currentSetIndex(enumerator.d_currentSetIndex),
-      d_currentSet(enumerator.d_currentSet)
-{
-}
-
-SetEnumerator::~SetEnumerator() {}
-
 Node SetEnumerator::operator*()
 {
   if (d_isFinished)

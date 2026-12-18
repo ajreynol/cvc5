@@ -36,6 +36,25 @@ class TestTheoryWhiteSetsTypeEnumerator : public TestSmt
   }
 };
 
+TEST_F(TestTheoryWhiteSetsTypeEnumerator, copyInProgress)
+{
+  TypeNode type = d_nodeManager->mkSetType(d_nodeManager->booleanType());
+  TypeEnumerator original(type);
+  ++original;
+  ++original;
+  TypeEnumerator copy(original);
+  for (size_t i = 2; i < 4; ++i)
+  {
+    ASSERT_FALSE(original.isFinished());
+    ASSERT_FALSE(copy.isFinished());
+    EXPECT_EQ(*original, *copy);
+    ++original;
+    ++copy;
+  }
+  EXPECT_TRUE(original.isFinished());
+  EXPECT_TRUE(copy.isFinished());
+}
+
 TEST_F(TestTheoryWhiteSetsTypeEnumerator, set_of_booleans)
 {
   Rewriter* rr = d_slvEngine->getEnv().getRewriter();

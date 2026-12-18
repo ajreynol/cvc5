@@ -129,50 +129,12 @@ class TypeEnumerator
   }
 
   ~TypeEnumerator() { delete d_te; }
-  bool isFinished()
-  {
-// On Mac clang, there appears to be a code generation bug in an exception
-// block here.  For now, there doesn't appear a good workaround; just disable
-// assertions on that setup.
-#if defined(CVC5_ASSERTIONS) && !(defined(__clang__))
-    if (d_te->isFinished())
-    {
-      try
-      {
-        **d_te;
-        DebugUnhandled() << "expected an NoMoreValuesException to be thrown";
-      }
-      catch (NoMoreValuesException&)
-      {
-        // ignore the exception, we're just asserting that it would be thrown
-        //
-        // This block can crash on clang 3.0 on Mac OS, perhaps related to
-        // bug:  http://llvm.org/bugs/show_bug.cgi?id=13359
-        //
-        // Hence the #if !(defined(__APPLE__) && defined(__clang__)) above
-      }
-    }
-    else
-    {
-      try
-      {
-        **d_te;
-      }
-      catch (NoMoreValuesException&)
-      {
-        DebugUnhandled()
-            << "didn't expect a NoMoreValuesException to be thrown";
-      }
-    }
-#endif /* CVC5_ASSERTIONS && !(APPLE || clang) */
-    return d_te->isFinished();
-  }
+  // Dereferencing can allocate nodes. Only check the result of operator*
+  // when the caller actually requests a value.
+  bool isFinished() { return d_te->isFinished(); }
   Node operator*()
   {
-// On Mac clang, there appears to be a code generation bug in an exception
-// block above (and perhaps here, too).  For now, there doesn't appear a
-// good workaround; just disable assertions on that setup.
-#if defined(CVC5_ASSERTIONS) && !(defined(__APPLE__) && defined(__clang__))
+#ifdef CVC5_ASSERTIONS
     try
     {
       Node n = **d_te;
@@ -186,9 +148,9 @@ class TypeEnumerator
       Assert(isFinished());
       throw;
     }
-#else  /* CVC5_ASSERTIONS && !(APPLE || clang) */
+#else
     return **d_te;
-#endif /* CVC5_ASSERTIONS && !(APPLE || clang) */
+#endif
   }
   TypeEnumerator& operator++()
   {
