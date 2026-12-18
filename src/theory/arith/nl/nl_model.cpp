@@ -12,6 +12,9 @@
 
 #include "theory/arith/nl/nl_model.h"
 
+#include <algorithm>
+#include <unordered_map>
+
 #include "expr/node_algorithm.h"
 #include "options/arith_options.h"
 #include "options/smt_options.h"
@@ -419,10 +422,21 @@ bool NlModel::solveEqualitySimple(Node eq,
   NodeManager* nm = nodeManager();
   // the list of variables that occur as a monomial in msum, and whose value
   // is so far unconstrained in the model.
-  std::unordered_set<Node> unc_vars;
+  std::vector<Node> unc_vars;
   // the list of variables that occur as a factor in a monomial, and whose
   // value is so far unconstrained in the model.
-  std::unordered_set<Node> unc_vars_factor;
+  std::vector<Node> unc_vars_factor;
+  // Keep factors in encounter order and record the maximum exponent of
+  // each factor in any one monomial.
+  std::unordered_map<Node, size_t> degrees;
+  auto addFactor = [&](const Node& factor, size_t degree) {
+    size_t& current = degrees[factor];
+    if (current == 0)
+    {
+      unc_vars_factor.push_back(factor);
+    }
+    current = std::max(current, degree);
+  };
   for (std::pair<const Node, Node>& m : msum)
   {
     Node v = m.first;
@@ -437,9 +451,10 @@ bool NlModel::solveEqualitySimple(Node eq,
       Trace("nl-ext-cms-debug")
           << "...invalid due to non-linear monomial " << v << std::endl;
       // may wish to set an exact bound for a factor and repeat
+      std::unordered_map<Node, size_t> exponents;
       for (const Node& vc : v)
       {
-        unc_vars_factor.insert(vc);
+        addFactor(vc, ++exponents[vc]);
       }
     }
     else if (!v.isVar() || (!var.isNull() && var != v))
@@ -453,13 +468,13 @@ bool NlModel::solveEqualitySimple(Node eq,
         // if b is non-zero, then var is also an unconstrained variable
         if (b != d_zero)
         {
-          unc_vars.insert(var);
-          unc_vars_factor.insert(var);
+          unc_vars.push_back(var);
+          addFactor(var, 1);
         }
       }
       // if v is unconstrained, we may turn this equality into a substitution
-      unc_vars.insert(v);
-      unc_vars_factor.insert(v);
+      unc_vars.push_back(v);
+      addFactor(v, 1);
     }
     else
     {
@@ -504,7 +519,13 @@ bool NlModel::solveEqualitySimple(Node eq,
         }
       }
     }
-    // see if we can assign a variable to a constant
+    // Fix higher-degree factors first to leave a linear variable to solve
+    // for when possible. Break ties by the order of occurrence in msum.
+    std::stable_sort(unc_vars_factor.begin(),
+                     unc_vars_factor.end(),
+                     [&degrees](const Node& x, const Node& y) {
+                       return degrees.at(x) > degrees.at(y);
+                     });
     for (const Node& uvf : unc_vars_factor)
     {
       Trace("nl-ext-cm-debug") << "check set var : " << uvf << std::endl;

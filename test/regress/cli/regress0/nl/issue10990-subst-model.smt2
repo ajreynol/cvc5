@@ -1,3 +1,5 @@
+; COMMAND-LINE:
+; COMMAND-LINE: --sat-solver=minisat
 ; EXPECT: sat
 (set-logic ALL)
 (set-option :check-models true)
