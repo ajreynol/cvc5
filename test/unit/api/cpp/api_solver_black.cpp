@@ -363,9 +363,13 @@ TEST_F(TestApiBlackSolver, illegalStandaloneTerm)
     for (const Term& t : illegalTerms)
     {
       ASSERT_THROW(d_solver->getValue(t), CVC5ApiException);
+      // A legal prefix of a batch must not hide an illegal term.
+      ASSERT_THROW(d_solver->getValue(std::vector<Term>{legal, t}),
+                   CVC5ApiException);
     }
   }
   ASSERT_NO_THROW(d_solver->getValue(legal));
+  ASSERT_NO_THROW(d_solver->getValue(std::vector<Term>{legal, x}));
   // The failed requests do not cause assertions with the same terms to be
   // accepted.
   std::vector<Term> illegalAssertions{
