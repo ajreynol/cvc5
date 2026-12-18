@@ -197,6 +197,36 @@ class TestParserBlackSmt2InputParser : public TestParserBlack
   }
 };
 
+TEST_F(TestParserBlackSmt2InputParser, outputLanguage)
+{
+  d_solver->setOption("output-language", "ast");
+  std::string ast = d_solver->getOption("output-language");
+  EXPECT_EQ(ast, "LANG_AST");
+  d_solver->setOption("output-language", ast);
+  EXPECT_THROW(d_solver->setOption("output-language", "smt2-tptp"),
+               CVC5ApiOptionException);
+}
+
+TEST_F(TestParserBlackSmt2InputParser, reuseCheckSynth)
+{
+  Solver solver(d_tm);
+  solver.setOption("sygus", "true");
+  solver.setOption("incremental", "true");
+  solver.setOption("sygus-out", "status");
+  solver.setLogic("ALL");
+  solver.synthFun("f", {}, d_tm.getBooleanSort());
+  InputParser parser(&solver);
+  parser.setStringInput(
+      modes::InputLanguage::SYGUS_2_1, "(check-synth)", "test");
+  Command command = parser.nextCommand();
+  for (int i = 0; i < 2; ++i)
+  {
+    std::ostringstream out;
+    command.invoke(&solver, parser.getSymbolManager(), out);
+    EXPECT_EQ(out.str(), "feasible\n");
+  }
+}
+
 TEST_F(TestParserBlackSmt2InputParser, good_inputs)
 {
   tryGoodInput("");  // empty string is OK

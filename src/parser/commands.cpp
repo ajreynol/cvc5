@@ -651,6 +651,7 @@ void CheckSynthCommand::invoke(cvc5::Solver* solver, SymManager* sm)
   {
     d_result = d_isNext ? solver->checkSynthNext() : solver->checkSynth();
     d_commandStatus = CommandSuccess::instance();
+    d_solution.str("");
     d_solution.clear();
     // check whether we should print the status
     std::string sygusOut = solver->getOption("sygus-out");
@@ -749,6 +750,7 @@ void FindSynthCommand::invoke(cvc5::Solver* solver, CVC5_UNUSED SymManager* sm)
     {
       d_result = solver->findSynth(d_fst);
     }
+    d_commandStatus = CommandSuccess::instance();
   }
   catch (exception& e)
   {
@@ -1349,7 +1351,15 @@ cvc5::Sort DeclareHeapCommand::getDataSort() const { return d_dataSort; }
 void DeclareHeapCommand::invoke(cvc5::Solver* solver,
                                 CVC5_UNUSED SymManager* sm)
 {
-  solver->declareSepHeap(d_locSort, d_dataSort);
+  try
+  {
+    solver->declareSepHeap(d_locSort, d_dataSort);
+    d_commandStatus = CommandSuccess::instance();
+  }
+  catch (exception& e)
+  {
+    d_commandStatus = new CommandFailure(e.what());
+  }
 }
 
 std::string DeclareHeapCommand::getCommandName() const

@@ -21,8 +21,9 @@ OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWA
 #include "prop/minisat/core/Solver.h"
 
 #include <cmath>
-
+#include <iomanip>
 #include <iostream>
+#include <sstream>
 #include <unordered_set>
 
 #include "base/check.h"
@@ -1572,16 +1573,20 @@ lbool Solver::search(int nof_conflicts)
         max_learnts *= learntsize_inc;
 
         if (verbosity >= 1)
-          printf("| %9d | %7d %8d %8d | %8d %8d %6.0f | %6.3f %% |\n",
-                 (int)conflicts,
-                 (int)dec_vars
-                     - (trail_lim.size() == 0 ? trail.size() : trail_lim[0]),
-                 nClauses(),
-                 (int)clauses_literals,
-                 (int)max_learnts,
-                 nLearnts(),
-                 (double)learnts_literals / nLearnts(),
-                 progressEstimate() * 100);
+        {
+          // Keep the diagnostic stream's formatting unchanged.
+          std::ostringstream row;
+          row << "| " << std::setw(9) << conflicts << " | " << std::setw(7)
+              << dec_vars - (trail_lim.size() == 0 ? trail.size() : trail_lim[0])
+              << " " << std::setw(8) << nClauses() << " " << std::setw(8)
+              << clauses_literals << " | " << std::setw(8) << int(max_learnts)
+              << " " << std::setw(8) << nLearnts() << " " << std::fixed
+              << std::setprecision(0) << std::setw(6)
+              << (nLearnts() ? double(learnts_literals) / nLearnts() : 0.0)
+              << " | " << std::setprecision(3) << std::setw(6)
+              << progressEstimate() * 100 << " % |\n";
+          verbose(1) << row.str();
+        }
       }
 
       check_type = CHECK_WITH_THEORY;
@@ -1750,10 +1755,10 @@ lbool Solver::solve_()
     lbool   status            = l_Undef;
 
     if (verbosity >= 1){
-        printf("============================[ Search Statistics ]==============================\n");
-        printf("| Conflicts |          ORIGINAL         |          LEARNT          | Progress |\n");
-        printf("|           |    Vars  Clauses Literals |    Limit  Clauses Lit/Cl |          |\n");
-        printf("===============================================================================\n");
+        verbose(1) << "============================[ Search Statistics ]==============================\n";
+        verbose(1) << "| Conflicts |          ORIGINAL         |          LEARNT          | Progress |\n";
+        verbose(1) << "|           |    Vars  Clauses Literals |    Limit  Clauses Lit/Cl |          |\n";
+        verbose(1) << "===============================================================================\n";
     }
 
     // Search:
@@ -1770,7 +1775,7 @@ lbool Solver::solve_()
       status = l_Undef;
 
     if (verbosity >= 1)
-        printf("===============================================================================\n");
+        verbose(1) << "===============================================================================\n";
 
 
     if (status == l_True){
@@ -1863,7 +1868,7 @@ void Solver::toDimacs(FILE* f)
         toDimacs(f, ca[clauses_persistent[i]], map, max);
 
     if (verbosity > 0)
-        printf("Wrote %d clauses with %d variables.\n", cnt, max);
+        verbose(1) << "Wrote " << cnt << " clauses with " << max << " variables.\n";
 }
 
 
@@ -1921,8 +1926,8 @@ void Solver::garbageCollect()
 
     relocAll(to);
     if (verbosity >= 2)
-        printf("|  Garbage collection:   %12d bytes => %12d bytes             |\n",
-               ca.size()*ClauseAllocator::Unit_Size, to.size()*ClauseAllocator::Unit_Size);
+        verbose(2) << "Garbage collection: " << ca.size() * ClauseAllocator::Unit_Size
+                   << " bytes => " << to.size() * ClauseAllocator::Unit_Size << " bytes\n";
     to.moveTo(ca);
 }
 

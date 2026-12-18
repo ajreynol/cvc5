@@ -19,6 +19,13 @@ class TestUtilDidYouMean : public TestInternal
 {
 };
 
+TEST_F(TestUtilDidYouMean, empty)
+{
+  DidYouMean dym;
+  EXPECT_TRUE(dym.getMatch("x").empty());
+  EXPECT_TRUE(dym.getMatchAsString("x").empty());
+}
+
 TEST_F(TestUtilDidYouMean, getMatch)
 {
   {

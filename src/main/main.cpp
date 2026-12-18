@@ -76,6 +76,13 @@ int main(int argc, char* argv[])
       pExecutor->printStatistics(solver->getDriverOptions().err());
     }
   }
+  catch (const Exception& e)
+  {
+#ifdef CVC5_COMPETITION_MODE
+    solver->getDriverOptions().out() << "unknown" << std::endl;
+#endif
+    solver->getDriverOptions().err() << "(error \"" << e << "\")" << std::endl;
+  }
 #ifdef CVC5_USE_COCOA
   catch (CoCoA::ErrorInfo& e)
   {

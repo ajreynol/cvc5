@@ -129,6 +129,10 @@ std::vector<std::string> DidYouMean::getMatch(const std::string& input)
     }
     scores.emplace_back(std::make_pair(score, s));
   }
+  if (scores.empty())
+  {
+    return ret;
+  }
   std::sort(scores.begin(), scores.end());
   const uint64_t min_score = scores.begin()->first;
   for (const auto& score : scores)

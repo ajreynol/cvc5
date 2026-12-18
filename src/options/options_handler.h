@@ -78,7 +78,7 @@ class OptionsHandler
   /** Set the input language. Check that lang is not LANG_AST */
   void setInputLanguage(const std::string& flag, Language lang) const;
   /** Apply verbosity to the different output channels */
-  void setVerbosity(const std::string& flag, int value) const;
+  void setVerbosity(const std::string& flag, int64_t value) const;
   /** Decrease verbosity and call setVerbosity */
   void decreaseVerbosity(const std::string& flag, bool value);
   /** Increase verbosity and call setVerbosity */

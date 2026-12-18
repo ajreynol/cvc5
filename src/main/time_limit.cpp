@@ -82,6 +82,13 @@ TimeLimit install_time_limit(uint64_t ms)
   }
 
 #if HAVE_SETITIMER
+#ifdef __APPLE__
+  // Darwin rejects timers longer than 100 million seconds with EINVAL.
+  if (ms > 100000000000ULL)
+  {
+    ms = 100000000000ULL;
+  }
+#endif
   // Install a signal handler for SIGALRM
   struct sigaction sact;
   sact.sa_sigaction = posix_timeout_handler;
@@ -105,7 +112,7 @@ TimeLimit install_time_limit(uint64_t ms)
   // Argument 3: old timer configuration, we don't want to know
   if (setitimer(ITIMER_REAL, &timerspec, nullptr))
   {
-    throw internal::Exception(std::string("timer_settime() failure: ")
+    throw internal::Exception(std::string("setitimer() failure: ")
                               + strerror(errno));
   }
 #else

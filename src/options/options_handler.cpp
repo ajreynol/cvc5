@@ -127,7 +127,6 @@ Languages currently supported as arguments to the --output-lang option:
   auto                           match output language to input language
   smt | smtlib | smt2 |
   smt2.6 | smtlib2.6             SMT-LIB format 2.6 with support for the strings standard
-  smt2-tptp                      custom SMT-LIB v2.6-derived output format for tptpmodels
   ast                            internal format (simple syntax trees)
 )FOOBAR" << std::endl;
     throw OptionException("help is not a valid language");
@@ -149,7 +148,7 @@ Languages currently supported as arguments to the --output-lang option:
 void OptionsHandler::setInputLanguage(const std::string& flag,
                                       const Language lang) const
 {
-  if (lang == Language::LANG_AST || lang == Language::LANG_SMTLIB_V2_6_TPTP)
+  if (lang == Language::LANG_AST)
   {
     throw OptionException("This language is not allowed for " + flag);
   }
@@ -161,7 +160,7 @@ void OptionsHandler::setInputLanguage(const std::string& flag,
 }
 
 void OptionsHandler::setVerbosity(CVC5_UNUSED const std::string& flag,
-                                  const int value) const
+                                  const int64_t value) const
 {
   if (Configuration::isMuzzledBuild())
   {

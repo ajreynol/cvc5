@@ -270,8 +270,12 @@ restart:
         return false;
       }
 
-      /* Some input left to parse, but nothing left to read.
-         Jump out of input loop. */
+      if (!d_isInteractive)
+      {
+        // A final line from a file or pipe need not end in a newline.
+        break;
+      }
+      // On a terminal, EOF cancels the current line.
       d_out << endl;
       input = line = "";
       d_in.clear();

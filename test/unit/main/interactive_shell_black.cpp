@@ -85,6 +85,14 @@ class TestMainBlackInteractiveShell : public TestInternal
   std::unique_ptr<cvc5::Solver> d_solver;
 };
 
+TEST_F(TestMainBlackInteractiveShell, finalLine)
+{
+  *d_sin << "(set-logic QF_UF)\n(assert true)";
+  InteractiveShell shell(d_cexec.get(), *d_sin, *d_sout, false);
+  countCommands(shell, 2, 2);
+  EXPECT_EQ(d_solver->getAssertions().size(), 1u);
+}
+
 TEST_F(TestMainBlackInteractiveShell, assert_true)
 {
   *d_sin << "(assert true)\n" << std::flush;
