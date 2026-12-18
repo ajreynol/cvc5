@@ -40,6 +40,10 @@ class IllegalChecker : protected EnvObj
    * user context, if any.
    */
   void checkAssertions(const Assertions& as);
+  /** Check sorts and their components, including before solver initialization.
+   */
+  static void checkTypes(const Options& opts,
+                         const std::unordered_set<TypeNode>& types);
 
  private:
   /** The assertions we have visited (user-context dependent) */
@@ -48,11 +52,6 @@ class IllegalChecker : protected EnvObj
   context::CDHashSet<Node> d_visitedFun;
   /** The illegal kinds that cannot appear in assertions */
   std::unordered_set<Kind, kind::KindHashFunction> d_illegalKinds;
-  /**
-   * Illegal types. We only require adding atomic types (e.g. RoundingMode)
-   * to this set, as their kind is TYPE_CONSTANT, which cannot be excluded.
-   */
-  std::unordered_set<TypeNode> d_illegalTypes;
   /** The index up to the index in the assertions we have checked */
   context::CDO<size_t> d_assertionIndex;
   /** The first legality error in the active user context. */

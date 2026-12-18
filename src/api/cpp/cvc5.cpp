@@ -7048,7 +7048,9 @@ Sort Solver::declareDatatype(
   {
     dtdecl.addConstructor(ctors[i]);
   }
-  return Sort(d_tm.d_nm, d_tm.d_nm->mkDatatypeType(*dtdecl.d_dtype));
+  internal::TypeNode type = d_tm.d_nm->mkDatatypeType(*dtdecl.d_dtype);
+  d_slv->declareSort(type);
+  return Sort(d_tm.d_nm, type);
   ////////
   CVC5_API_TRY_CATCH_END;
 }

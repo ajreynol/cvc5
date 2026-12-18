@@ -1489,9 +1489,14 @@ set(regress_0_tests
   regress0/options/safe-ackermann-usort.smt2
   regress0/options/safe-bool-to-bv.smt2
   regress0/options/safe-bv-to-bool.smt2
+  regress0/options/safe-declaration-codatatype.smt2
+  regress0/options/safe-declaration-heap.smt2
+  regress0/options/safe-declaration-nested.smt2
+  regress0/options/safe-declaration-sort.smt2
   regress0/options/safe-declare-pool.smt2
   regress0/options/safe-define-fun-rec.smt2
   regress0/options/safe-define-funs-rec.smt2
+  regress0/options/safe-logic-name.smt2
   regress0/options/safe-options1.smt2
   regress0/options/safe-options2.smt2
   regress0/options/safe-options3.smt2

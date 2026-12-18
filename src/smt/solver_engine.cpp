@@ -35,6 +35,7 @@
 #include "options/printer_options.h"
 #include "options/proof_options.h"
 #include "options/quantifiers_options.h"
+#include "options/sep_options.h"
 #include "options/smt_options.h"
 #include "options/theory_options.h"
 #include "preprocessing/passes/synth_rew_rules.h"
@@ -48,6 +49,7 @@
 #include "smt/env.h"
 #include "smt/expand_definitions.h"
 #include "smt/find_synth_solver.h"
+#include "smt/illegal_checker.h"
 #include "smt/interpolation_solver.h"
 #include "smt/listeners.h"
 #include "smt/logic_exception.h"
@@ -536,13 +538,20 @@ void SolverEngine::debugCheckFunctionBody(Node formula,
   }
 }
 
-void SolverEngine::declareConst(CVC5_UNUSED const Node& c)
+void SolverEngine::checkDeclaration(const TypeNode& tn) const
 {
+  IllegalChecker::checkTypes(options(), {tn});
+}
+
+void SolverEngine::declareConst(const Node& c)
+{
+  checkDeclaration(c.getType());
   d_state->notifyDeclaration();
 }
 
-void SolverEngine::declareSort(CVC5_UNUSED const TypeNode& tn)
+void SolverEngine::declareSort(const TypeNode& tn)
 {
+  checkDeclaration(tn);
   d_state->notifyDeclaration();
 }
 
@@ -1690,6 +1699,13 @@ void SolverEngine::declareSepHeap(TypeNode locT, TypeNode dataT)
     ss << locT2 << " -> " << dataT2;
     throw LogicException(ss.str());
   }
+  if (options().base.safeMode != options::SafeMode::UNRESTRICTED
+      || !options().sep.sep)
+  {
+    throw SafeLogicException(
+        "Cannot declare heap with separation logic disabled.");
+  }
+  IllegalChecker::checkTypes(options(), {locT, dataT});
   d_env->declareSepHeap(locT, dataT);
 }
 

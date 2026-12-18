@@ -1,3 +1,5 @@
+; The declaration itself is rejected, including during --parse-only.
+; DISABLE-TESTER: dump
 ; EXPECT: (error "Cannot handle nested-recursive datatype ty0")
 ; EXIT: 1
 (set-logic ALL)

@@ -33,6 +33,7 @@
 #include "parser/sym_manager.h"
 #include "printer/printer.h"
 #include "proof/unsat_core.h"
+#include "smt/solver_engine.h"
 #include "util/smt2_quote_string.h"
 #include "util/utility.h"
 
@@ -160,6 +161,20 @@ void Cmd::printResult(cvc5::Solver* solver, std::ostream& out) const
           && solver->getOption("print-success") == "true"))
   {
     out << *d_commandStatus;
+  }
+}
+
+bool Cmd::checkDeclaration(cvc5::Solver* solver, const cvc5::Sort& sort)
+{
+  try
+  {
+    solver->d_slv->checkDeclaration(sortToTypeNode(sort));
+    return true;
+  }
+  catch (const std::exception& e)
+  {
+    d_commandStatus = new CommandFailure(e.what());
+    return false;
   }
 }
 
@@ -1164,8 +1179,12 @@ const std::vector<cvc5::Sort>& DefineSortCommand::getParameters() const
 }
 
 cvc5::Sort DefineSortCommand::getSort() const { return d_sort; }
-void DefineSortCommand::invoke(CVC5_UNUSED cvc5::Solver* solver, SymManager* sm)
+void DefineSortCommand::invoke(cvc5::Solver* solver, SymManager* sm)
 {
+  if (!checkDeclaration(solver, d_sort))
+  {
+    return;
+  }
   // This name is not its own distinct sort, it's an alias.
   if (!sm->bindType(d_symbol, d_params, d_sort, true))
   {
@@ -2759,6 +2778,13 @@ const std::vector<cvc5::Sort>& DatatypeDeclarationCommand::getDatatypes() const
 
 void DatatypeDeclarationCommand::invoke(cvc5::Solver* solver, SymManager* sm)
 {
+  for (const Sort& sort : d_datatypes)
+  {
+    if (!checkDeclaration(solver, sort))
+    {
+      return;
+    }
+  }
   // Bind the datatype sorts, constructors, and selectors. We additionally
   // bind the legacy tester names is-C unless strict parsing is enabled.
   bool bindTesters = solver->getOption("parsing-mode") != "strict";

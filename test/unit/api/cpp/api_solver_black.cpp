@@ -413,6 +413,59 @@ TEST_F(TestApiBlackSolver, declareDatatype)
   ASSERT_THROW(slv.declareDatatype(std::string("a"), {nnil}), CVC5ApiException);
 }
 
+TEST_F(TestApiBlackSolver, restrictedDeclarations)
+{
+  // The term manager can be shared by solvers with different restrictions.
+  auto stream = d_tm.mkDatatypeDecl("Stream", true);
+  auto cons = d_tm.mkDatatypeConstructorDecl("cons");
+  cons.addSelectorSelf("tail");
+  stream.addConstructor(cons);
+  Sort co = d_tm.mkDatatypeSort(stream);
+
+  auto tree = d_tm.mkDatatypeDecl("Tree");
+  auto node = d_tm.mkDatatypeConstructorDecl("node");
+  node.addSelector("children",
+                   d_tm.mkSetSort(d_tm.mkUnresolvedDatatypeSort("Tree")));
+  tree.addConstructor(node);
+  tree.addConstructor(d_tm.mkDatatypeConstructorDecl("leaf"));
+  Sort nested = d_tm.mkDatatypeSort(tree);
+  Sort rm = d_tm.mkSequenceSort(d_tm.getRoundingModeSort());
+
+  for (bool models : {false, true})
+  {
+    Solver solver(d_tm);
+    if (solver.getOption("safe-mode") == "unrestricted")
+    {
+      solver.setOption("safe-mode", "safe");
+    }
+    solver.setOption("produce-models", models ? "true" : "false");
+    solver.setLogic("ALL");
+    ASSERT_THROW(solver.declareFun("c", {}, co), CVC5ApiException);
+    ASSERT_THROW(solver.declareFun("t", {}, nested), CVC5ApiException);
+    ASSERT_THROW(solver.declareFun("f", {rm}, d_bool), CVC5ApiException);
+    ASSERT_THROW(solver.declareSepHeap(d_int, d_int), CVC5ApiException);
+    auto box = d_tm.mkDatatypeConstructorDecl("box");
+    box.addSelector("field", d_tm.mkBagSort(d_int));
+    std::vector<DatatypeConstructorDecl> ctors{box};
+    ASSERT_THROW(solver.declareDatatype("Box", ctors), CVC5ApiException);
+    ASSERT_NO_THROW(solver.declareFun("legal", {}, d_bool));
+    ASSERT_TRUE(solver.checkSat().isSat());
+  }
+
+  if (d_solver->getOption("safe-mode") == "unrestricted")
+  {
+    d_solver->setOption("datatypes-exp", "true");
+    d_solver->setOption("dt-nested-rec", "true");
+    d_solver->setOption("fp", "true");
+    d_solver->setOption("sep", "true");
+    d_solver->setLogic("ALL");
+    ASSERT_NO_THROW(d_solver->declareFun("c", {}, co));
+    ASSERT_NO_THROW(d_solver->declareFun("t", {}, nested));
+    ASSERT_NO_THROW(d_solver->declareFun("f", {rm}, d_bool));
+    ASSERT_NO_THROW(d_solver->declareSepHeap(d_int, d_int));
+  }
+}
+
 TEST_F(TestApiBlackSolver, declareFun)
 {
   Sort bvSort = d_tm.mkBitVectorSort(32);

@@ -141,6 +141,8 @@ class CVC5_EXPORT Cmd
    * location).
    */
   static void resetSolver(cvc5::Solver* solver);
+  /** Check a sort resolved by the parser before binding its symbols. */
+  bool checkDeclaration(cvc5::Solver* solver, const cvc5::Sort& sort);
 
  public:
   /**

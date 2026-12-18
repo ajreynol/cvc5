@@ -16,7 +16,6 @@
 
 #include "base/modal_exception.h"
 #include "expr/dtype.h"
-#include "expr/node_algorithm.h"
 #include "options/arith_options.h"
 #include "options/arrays_options.h"
 #include "options/bags_options.h"
@@ -88,8 +87,6 @@ IllegalChecker::IllegalChecker(Env& e)
       && !options().datatypes.datatypesExp)
   {
     d_illegalKinds.insert(Kind::MATCH);
-    // catches all occurrences of nullables
-    d_illegalKinds.insert(Kind::NULLABLE_TYPE);
     // tuple projections are eliminated by the rewriter via the rule
     // ProofRewriteRule::DT_TUPLE_PROJECT_ELIM, which is only supported in the
     // expert signature
@@ -148,8 +145,6 @@ IllegalChecker::IllegalChecker(Env& e)
   if (logicInfo().isTheoryEnabled(theory::THEORY_FP) && !options().fp.fp)
   {
     unsupportedTheories.insert(theory::TheoryId::THEORY_FP);
-    // Require a special check for rounding mode
-    d_illegalTypes.insert(nodeManager()->roundingModeType());
   }
   if (logicInfo().isTheoryEnabled(theory::THEORY_FF) && !options().ff.ff)
   {
@@ -205,7 +200,7 @@ void IllegalChecker::checkAssertionsInternal(const Assertions& as)
 {
   // if not higher-order, we also check for function terms
   bool isHol = logicInfo().isHigherOrder();
-  if (isHol && d_illegalKinds.empty() && d_illegalTypes.empty())
+  if (isHol && d_illegalKinds.empty())
   {
     // nothing to check
     return;
@@ -213,7 +208,7 @@ void IllegalChecker::checkAssertionsInternal(const Assertions& as)
   // check illegal kinds here
   const context::CDList<Node>& assertions = as.getAssertionList();
   size_t asize = assertions.size();
-  bool checkKinds = !d_illegalKinds.empty() || !d_illegalTypes.empty();
+  bool checkKinds = !d_illegalKinds.empty();
   // the function definitions, computed lazily
   std::unordered_set<Node> defs;
   for (size_t i = d_assertionIndex.get(); i < asize; ++i)
@@ -330,7 +325,7 @@ Kind IllegalChecker::checkInternal(TNode n)
       {
         // check its type
         TypeNode tn = cur.getType();
-        expr::getComponentTypes(tn, allTypes);
+        allTypes.insert(tn);
       }
       d_visited.insert(cur);
       if (cur.hasOperator())
@@ -340,46 +335,63 @@ Kind IllegalChecker::checkInternal(TNode n)
       visit.insert(visit.end(), cur.begin(), cur.end());
     }
   } while (!visit.empty());
-  // now, go back and check if the types are legal
-  std::vector<TypeNode> tlist(allTypes.begin(), allTypes.end());
-  for (size_t i = 0; i < tlist.size(); i++)
+  checkTypes(options(), allTypes);
+  return Kind::UNDEFINED_KIND;
+}
+
+void IllegalChecker::checkTypes(const Options& opts,
+                                const std::unordered_set<TypeNode>& types)
+{
+  // Declarations may precede setDefaultsPre, which disables experimental
+  // theories and extensions in restricted modes.
+  const bool restricted = opts.base.safeMode != options::SafeMode::UNRESTRICTED;
+  if (types.empty())
   {
-    TypeNode tn = tlist[i];
-    // Must additionally get the subfield types from datatypes.
+    return;
+  }
+  std::vector<TypeNode> visit(types.begin(), types.end());
+  std::unordered_set<TypeNode> seen;
+  while (!visit.empty())
+  {
+    TypeNode tn = visit.back();
+    visit.pop_back();
+    if (!seen.insert(tn).second)
+    {
+      continue;
+    }
     if (tn.isDatatype())
     {
       const DType& dt = tn.getDType();
-      std::unordered_set<TypeNode> sftypes = dt.getSubfieldTypes();
-      std::unordered_set<TypeNode> sfctypes;
-      // get the component types of each of the subfield types
-      for (const TypeNode& sft : sftypes)
+      if ((restricted || !opts.datatypes.datatypesExp) && dt.isCodatatype())
       {
-        // as an optimization, if we've already considered this type, don't
-        // have to find its component types
-        if (allTypes.find(sft) == allTypes.end())
-        {
-          expr::getComponentTypes(sft, sfctypes);
-        }
+        throw SafeLogicException(
+            "Codatatypes not available in this configuration.");
       }
-      for (const TypeNode& sft : sfctypes)
+      if ((restricted || !opts.datatypes.dtNestedRec)
+          && dt.hasNestedRecursion())
       {
-        if (allTypes.find(sft) == allTypes.end())
-        {
-          tlist.emplace_back(sft);
-          allTypes.insert(sft);
-        }
+        throw LogicException("Cannot handle nested-recursive datatype "
+                             + dt.getName());
       }
+      // Selector ranges need not occur among the type parameters.
+      const auto& fields = dt.getSubfieldTypes();
+      visit.insert(visit.end(), fields.begin(), fields.end());
     }
-    k = tn.getKind();
-    if (d_illegalKinds.find(k) != d_illegalKinds.end()
-        || d_illegalTypes.find(tn) != d_illegalTypes.end())
+    if (((restricted || !opts.fp.fp)
+         && (tn.isFloatingPoint() || tn.isRoundingMode()))
+        || ((restricted || !opts.ff.ff) && tn.isFiniteField())
+        || ((restricted || !opts.bags.bags) && tn.isBag())
+        || ((restricted || !opts.datatypes.datatypesExp) && tn.isNullable()))
     {
       std::stringstream ss;
       ss << "Cannot handle term with type " << tn << " in this configuration";
       throw SafeLogicException(ss.str());
     }
+    for (size_t i = 0, n = tn.getNumChildren(); i < n; ++i)
+    {
+      visit.push_back(tn[i]);
+    }
   }
-  return Kind::UNDEFINED_KIND;
 }
 
 }  // namespace smt
