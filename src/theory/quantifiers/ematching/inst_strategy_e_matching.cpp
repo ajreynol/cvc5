@@ -12,6 +12,8 @@
 
 #include "theory/quantifiers/ematching/inst_strategy_e_matching.h"
 
+#include <algorithm>
+
 #include "options/base_options.h"
 #include "theory/quantifiers/ematching/pattern_term_selector.h"
 #include "theory/quantifiers/ematching/trigger_database.h"
@@ -35,26 +37,6 @@ namespace quantifiers {
 // quantifiers when user-pat=use)
 
 // user-pat=interleave alternates between use and resort
-
-struct sortQuantifiersForSymbol
-{
-  QuantRelevance* d_quant_rel;
-  std::map<Node, Node> d_op_map;
-  bool operator()(Node i, Node j)
-  {
-    size_t nqfsi = d_quant_rel->getNumQuantifiersForSymbol(d_op_map[i]);
-    size_t nqfsj = d_quant_rel->getNumQuantifiersForSymbol(d_op_map[j]);
-    if (nqfsi < nqfsj)
-    {
-      return true;
-    }
-    else if (nqfsi > nqfsj)
-    {
-      return false;
-    }
-    return false;
-  }
-};
 
 struct sortTriggers
 {
@@ -270,27 +252,13 @@ void InstStrategyAutoGenTriggers::generateTriggers(Node q)
   // new triggers on subsequent calls.
   if (!alreadyMadeTriggers && !patTermsSingle.empty())
   {
-    size_t numSingleTriggersToUse = patTermsSingle.size();
-    if (options().quantifiers.relevantTriggers)
-    {
-      sortPatTermsByRelevance(patTermsSingle);
-      // consider only those that have the same score as the best
-      numSingleTriggersToUse = 1;
-      unsigned nqfs_curr = d_quant_rel->getNumQuantifiersForSymbol(
-          patTermsSingle[0].getOperator());
-      while (numSingleTriggersToUse < patTermsSingle.size()
-             && d_quant_rel->getNumQuantifiersForSymbol(
-                    patTermsSingle[numSingleTriggersToUse].getOperator())
-                    <= nqfs_curr)
-      {
-        numSingleTriggersToUse++;
-      }
-    }
-    // add all considered single triggers
-    for (size_t i = 0; i < numSingleTriggersToUse; i++)
+    // Prefer rarer symbols, but still try the other triggers in this round.
+    // The rarest symbols may have no matching ground terms.
+    sortPatTermsByRelevance(patTermsSingle);
+    for (const Node& pat : patTermsSingle)
     {
       Trigger* tr = d_td.mkTrigger(q,
-                                   patTermsSingle[i],
+                                   pat,
                                    false,
                                    TriggerDatabase::TR_RETURN_NULL,
                                    d_num_trigger_vars[q],
@@ -670,17 +638,20 @@ void InstStrategyAutoGenTriggers::sortPatTermsByRelevance(
     return;
   }
   Assert(d_quant_rel);
-  sortQuantifiersForSymbol sqfs;
-  sqfs.d_quant_rel = d_quant_rel;
+  std::map<Node, size_t> scores;
   for (const Node& p : patTerms)
   {
     Assert(d_pat_to_mpat.find(p) != d_pat_to_mpat.end());
     Assert(d_pat_to_mpat[p].hasOperator());
-    sqfs.d_op_map[p] = d_pat_to_mpat[p].getOperator();
+    scores[p] = d_quant_rel->getNumQuantifiersForSymbol(
+        d_pat_to_mpat.at(p).getOperator());
   }
-  // sort based on # occurrences (this will cause Trigger to select rarer
-  // symbols)
-  std::sort(patTerms.begin(), patTerms.end(), sqfs);
+  // Keep the existing trigger preference for equally frequent symbols.
+  std::stable_sort(patTerms.begin(),
+                   patTerms.end(),
+                   [&scores](const Node& a, const Node& b) {
+                     return scores.at(a) < scores.at(b);
+                   });
   if (TraceIsOn("relevant-trigger"))
   {
     Trace("relevant-trigger") << "Terms based on relevance: " << std::endl;
@@ -688,9 +659,7 @@ void InstStrategyAutoGenTriggers::sortPatTermsByRelevance(
     {
       Trace("relevant-trigger")
           << "   " << p << " from " << d_pat_to_mpat[p] << " (";
-      Trace("relevant-trigger") << d_quant_rel->getNumQuantifiersForSymbol(
-          d_pat_to_mpat[p].getOperator())
-                                << ")" << std::endl;
+      Trace("relevant-trigger") << scores.at(p) << ")" << std::endl;
     }
   }
 }

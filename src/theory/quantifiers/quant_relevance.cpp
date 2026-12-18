@@ -24,10 +24,17 @@ QuantRelevance::QuantRelevance(Env& env) : QuantifiersUtil(env) {}
 
 void QuantRelevance::registerQuantifier(Node f)
 {
-  // compute symbols in f
-  std::vector<Node> syms;
-  computeSymbols(f[1], syms);
-  d_syms[f].insert(d_syms[f].begin(), syms.begin(), syms.end());
+  auto [it, inserted] = d_syms.try_emplace(f);
+  if (!inserted)
+  {
+    return;
+  }
+  // computeSymbols returns each operator once, even if it occurs repeatedly.
+  computeSymbols(f[1], it->second);
+  for (const Node& sym : it->second)
+  {
+    d_syms_quants[sym].push_back(f);
+  }
 }
 
 /** compute symbols */
