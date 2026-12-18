@@ -468,7 +468,7 @@ name   = "SMT Layer"
 
 [[option]]
   name       = "interpolantsMode"
-  category   = "regular"
+  category   = "expert"
   long       = "interpolants-mode=MODE"
   type       = "InterpolantsMode"
   default    = "DEFAULT"

@@ -56,8 +56,7 @@ class MonomialBoundsCheck : protected EnvObj
    * Returns a set of valid theory lemmas, based on a
    * lemma schema which "resolves" upper bounds
    * of one inequality with lower bounds for another.
-   * This schema is not enabled by default, and can
-   * be enabled by --nl-ext-rbound.
+   * This schema is not scheduled by the current strategy.
    *
    * Examples:
    *

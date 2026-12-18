@@ -164,7 +164,7 @@ class CDCLTSatSolver : public SatSolver
   virtual std::vector<Node> getOrderHeap() const = 0;
 
   /**
-   * Get proof, which is used if option prop-proof-mode is PROOF.
+   * Get the proof computed by the SAT solver.
    * @return a complete proof computed by this SAT solver.
    */
   virtual std::shared_ptr<ProofNode> getProof() = 0;

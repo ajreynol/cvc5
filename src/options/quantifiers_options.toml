@@ -1497,7 +1497,8 @@ name   = "Quantifiers"
   long       = "sygus-rr-synth-accel"
   type       = "bool"
   default    = "false"
-  help       = "add dynamic symmetry breaking clauses based on candidate rewrites"
+  predicates = ["warnDeprecated"]
+  help       = "deprecated, accepted for compatibility and has no effect"
 
 [[option]]
   name       = "sygusRewSynthCheck"

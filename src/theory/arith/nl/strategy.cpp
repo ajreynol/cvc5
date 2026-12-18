@@ -176,10 +176,6 @@ void Strategy::initializeStrategy(const Options& options)
     {
       one << InferStep::NL_FACTORING << InferStep::BREAK;
     }
-    if (options.arith.nlExtResBound)
-    {
-      one << InferStep::NL_MONOMIAL_INFER_BOUNDS << InferStep::BREAK;
-    }
     if (options.arith.nlExtTangentPlanes
         && !options.arith.nlExtTangentPlanesInterleave)
     {

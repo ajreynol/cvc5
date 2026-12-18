@@ -380,7 +380,8 @@ name   = "Arithmetic Theory"
   long       = "nl-ext-rbound"
   type       = "bool"
   default    = "false"
-  help       = "use resolution-style inference for inferring new bounds in non-linear incremental linearization solver"
+  predicates = ["warnDeprecated"]
+  help       = "deprecated, accepted for compatibility and has no effect"
 
 [[option]]
   name       = "nlExtFactor"

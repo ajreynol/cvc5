@@ -12,7 +12,7 @@ name   = "Uninterpreted Functions Theory"
 
 [[option]]
   name       = "ufssAbortCardinality"
-  category   = "regular"
+  category   = "expert"
   long       = "uf-ss-abort-card=N"
   type       = "int64_t"
   default    = "-1"
@@ -20,7 +20,7 @@ name   = "Uninterpreted Functions Theory"
 
 [[option]]
   name       = "ufssMode"
-  category   = "regular"
+  category   = "expert"
   long       = "uf-ss=MODE"
   type       = "UfssMode"
   default    = "FULL"
@@ -38,7 +38,7 @@ name   = "Uninterpreted Functions Theory"
 
 [[option]]
   name       = "ufssFairness"
-  category   = "regular"
+  category   = "expert"
   long       = "uf-ss-fair"
   type       = "bool"
   default    = "true"

@@ -46,7 +46,7 @@ class CandidateRewriteDatabase : public ExprMiner
    * @param env Reference to the environment
    * @param doCheck Whether to check rewrite rules using subsolvers.
    * @param rewAccel Whether to construct symmetry breaking lemmas based on
-   * discovered rewrites (see option sygusRewSynthAccel()).
+   * discovered rewrites.
    * @param filterPairs Whether to filter rewrite pairs using filtering
    * techniques from the SAT 2019 paper above.
    * @param rec Whether we are recursively finding rules for all subterms
@@ -108,8 +108,7 @@ class CandidateRewriteDatabase : public ExprMiner
   /** whether we are checking equivalence using subsolver */
   bool d_doCheck;
   /**
-   * If true, we use acceleration for symmetry breaking rewrites (see option
-   * sygusRewSynthAccel()).
+   * If true, we use acceleration for symmetry breaking rewrites.
    */
   bool d_rewAccel;
   /** if true, we filter pairs of terms to check equivalence */

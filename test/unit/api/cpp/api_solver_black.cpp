@@ -837,6 +837,42 @@ TEST_F(TestApiBlackSolver, getOptionNames)
   ASSERT_EQ(std::find(names.begin(), names.end(), "foobar"), names.end());
 }
 
+TEST_F(TestApiBlackSolver, expertSubOptions)
+{
+  Solver restricted(d_tm);
+  if (restricted.getOption("safe-mode") == "unrestricted")
+  {
+    restricted.setOption("safe-mode", "safe");
+  }
+  for (const std::string& option :
+       {"uf-ss", "uf-ss-abort-card", "uf-ss-fair", "interpolants-mode"})
+  {
+    ASSERT_EQ(d_solver->getOptionInfo(option).category,
+              modes::OptionCategory::EXPERT);
+    ASSERT_THROW(restricted.setOption(option, restricted.getOption(option)),
+                 CVC5ApiException);
+  }
+}
+
+TEST_F(TestApiBlackSolver, deprecatedOptions)
+{
+  if (d_solver->getOption("safe-mode") != "unrestricted")
+  {
+    GTEST_SKIP();
+  }
+  const std::map<std::string, std::string> values{
+      {"prop-proof-mode", "sat-external-prove"},
+      {"sat-proof-min-dimacs", "false"},
+      {"sygus-rr-synth-accel", "true"},
+      {"nl-ext-rbound", "true"}};
+  for (const auto& [option, value] : values)
+  {
+    d_solver->setOption(option, value);
+    ASSERT_EQ(d_solver->getOption(option), value);
+    ASSERT_TRUE(d_solver->getOptionInfo(option).setByUser);
+  }
+}
+
 TEST_F(TestApiBlackSolver, getOptionInfo)
 {
   d_solver->setOption("verbosity", "2");

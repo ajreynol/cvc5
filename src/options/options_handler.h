@@ -19,6 +19,7 @@
 #include <sstream>
 #include <string>
 
+#include "base/output.h"
 #include "options/base_options.h"
 #include "options/bv_options.h"
 #include "options/decision_options.h"
@@ -42,6 +43,14 @@ class OptionsHandler
 {
  public:
   explicit OptionsHandler(Options* options);
+
+  /** Preserve the value for get-option, but warn when set explicitly. */
+  template <typename T>
+  static void warnDeprecated(const std::string& flag, const T&)
+  {
+    Warning() << "Option --" << flag << " is deprecated and has no effect."
+              << std::endl;
+  }
 
   template <typename T>
   static void checkMinimum(const std::string& flag, T value, T minimum)
