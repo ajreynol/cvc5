@@ -475,9 +475,6 @@ Node rename(const Node& n,
   // Map to keep track of visited nodes
   std::unordered_map<Node, bool> visited;
 
-  // Initialize a global variable counter for variable renaming
-  static size_t globalVarCounter = 0;
-
   // Initialize a variable counter for bound variables
   size_t boundVarCounter = 0;
   boundVar2node.clear();
@@ -530,7 +527,7 @@ Node rename(const Node& n,
             else
             {
               std::vector<Node> cnodes;
-              size_t id = globalVarCounter++;
+              size_t id = freeVar2node.size();
               std::string new_var_name = "v"
                                          + std::string(8 - numDigits(id), '0')
                                          + std::to_string(id);
@@ -788,8 +785,6 @@ Node renameQid(const Node& n,
   // Stack for iterative traversal.
   // Each element is a pair: (current node, its parent).
   std::vector<std::pair<Node, Node>> stack;
-  // Global counter for qid renaming (starting at 1).
-  static size_t qidCounter = 1;
 
   // Push the root node with a null parent.
   stack.push_back({n, Node()});
@@ -820,11 +815,11 @@ Node renameQid(const Node& n,
           }
           else
           {
+            size_t qidCounter = qidRenamed.size() + 1;
             // Otherwise, generate a new name "q00000001", "q00000002", etc.
             std::string new_var_name =
                 "q" + std::string(8 - numDigits(qidCounter), '0')
                 + std::to_string(qidCounter);
-            qidCounter++;
 
             // Create a new dummy skolem (or qid variable) with the new name.
             Node ret = nodeManager->getSkolemManager()->mkDummySkolem(

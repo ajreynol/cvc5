@@ -195,13 +195,13 @@ void AstPrinter::toStreamCmdRecoverableFailure(std::ostream& out,
 void AstPrinter::toStreamCmdEmpty(std::ostream& out,
                                   const std::string& name) const
 {
-  out << "Emptycvc5::Command(" << name << ')' << std::endl;
+  out << "EmptyCommand(" << name << ')' << std::endl;
 }
 
 void AstPrinter::toStreamCmdEcho(std::ostream& out,
                                  const std::string& output) const
 {
-  out << "Echocvc5::Command(" << output << ')' << std::endl;
+  out << "EchoCommand(" << output << ')' << std::endl;
 }
 
 void AstPrinter::toStreamCmdAssert(std::ostream& out, Node n) const
@@ -375,7 +375,7 @@ void AstPrinter::toStreamCmdGetOption(std::ostream& out,
 void AstPrinter::toStreamCmdDatatypeDeclaration(
     std::ostream& out, const std::vector<TypeNode>& datatypes) const
 {
-  out << "DatatypeDeclarationcvc5::Command([";
+  out << "DatatypeDeclarationCommand([";
   for (const TypeNode& t : datatypes)
   {
     out << t << ";" << endl;

@@ -17,6 +17,7 @@
 #include "test_smt.h"
 #include "theory/arith/nl/strategy.h"
 #include "theory/arith/rewrites.h"
+#include "theory/bv/theory_bv_rewrite_rules.h"
 #include "theory/ext_theory.h"
 #include "theory/incomplete_id.h"
 #include "theory/inference_id.h"
@@ -44,6 +45,16 @@ namespace test {
 class TestPrintEnums : public TestSmt
 {
 };
+
+TEST_F(TestPrintEnums, bvRewriteRules)
+{
+  std::ostringstream out;
+  out << bv::EvalUltBv << " " << bv::NegoEliminate << " " << bv::SdivoEliminate
+      << " " << bv::SltSelf << " " << bv::UltSelf << " " << bv::UsuboEliminate;
+  EXPECT_EQ(
+      out.str(),
+      "EvalUltBv NegoEliminate SdivoEliminate SltSelf UltSelf UsuboEliminate");
+}
 
 TEST_F(TestPrintEnums, print_enums)
 {

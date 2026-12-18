@@ -231,6 +231,7 @@ inline std::ostream& operator<<(std::ostream& out, RewriteRuleId ruleId)
     case EvalLshr: out << "EvalLshr"; return out;
     case EvalAshr: out << "EvalAshr"; return out;
     case EvalUlt: out << "EvalUlt"; return out;
+    case EvalUltBv: out << "EvalUltBv"; return out;
     case EvalUle: out << "EvalUle"; return out;
     case EvalSlt: out << "EvalSlt"; return out;
     case EvalSle: out << "EvalSle"; return out;
@@ -259,10 +260,12 @@ inline std::ostream& operator<<(std::ostream& out, RewriteRuleId ruleId)
     case ExtractNot: out << "ExtractNot"; return out;
     case DoubleNeg: out << "DoubleNeg"; return out;
     case NotConcat: out << "NotConcat"; return out;
+    case UltSelf: out << "UltSelf"; return out;
     case UltZero: out << "UltZero"; return out;
     case UleZero: out << "UleZero"; return out;
     case ZeroUle: out << "ZeroUle"; return out;
     case UleMax: out << "UleMax"; return out;
+    case SltSelf: out << "SltSelf"; return out;
     case SleEliminate: out << "SleEliminate"; return out;
     case XorOnes: out << "XorOnes"; return out;
     case XorZero: out << "XorZero"; return out;
@@ -280,11 +283,13 @@ inline std::ostream& operator<<(std::ostream& out, RewriteRuleId ruleId)
     case UgtUrem: out << "UgtUrem"; return out;
     case SubEliminate: out << "SubEliminate"; return out;
     case XnorEliminate: out << "XnorEliminate"; return out;
+    case NegoEliminate: out << "NegoEliminate"; return out;
     case UaddoEliminate: out << "UaddoEliminate"; return out;
     case SaddoEliminate: out << "SaddoEliminate"; return out;
     case UmuloEliminate: out << "UmuloEliminate"; return out;
     case SmuloEliminate: out << "SmuloEliminate"; return out;
-    case UsuboEliminate: out << "SsuboEliminate"; return out;
+    case UsuboEliminate: out << "UsuboEliminate"; return out;
+    case SdivoEliminate: out << "SdivoEliminate"; return out;
     case SsuboEliminate: out << "SsuboEliminate"; return out;
     case NotIdemp: out << "NotIdemp"; return out;
     case UleSelf: out << "UleSelf"; return out;

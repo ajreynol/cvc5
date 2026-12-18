@@ -14,12 +14,14 @@
 
 #include <iostream>
 
+#include "expr/dtype.h"
 #include "expr/node.h"
 #include "expr/node_manager.h"
 #include "options/language.h"
 #include "smt/solver_engine.h"
 #include "test_smt.h"
 #include "util/regexp.h"
+#include "util/sexpr.h"
 #include "util/string.h"
 
 namespace cvc5::internal {
@@ -40,6 +42,42 @@ class TestPrinterBlackSmt2 : public TestSmt
     ASSERT_EQ(ss.str(), expected);
   }
 };
+
+TEST_F(TestPrinterBlackSmt2, booleanSExpr)
+{
+  EXPECT_EQ(toSExpr(true), "true");
+  EXPECT_EQ(toSExpr(false), "false");
+  EXPECT_EQ(toSExpr(42), "42");
+}
+
+TEST_F(TestPrinterBlackSmt2, tupleSelectors)
+{
+  TypeNode integer = d_nodeManager->integerType();
+  TypeNode type = d_nodeManager->mkTupleType(
+      {integer, d_nodeManager->booleanType(), integer});
+  const DTypeConstructor& ctor = type.getDType()[0];
+  Node t = d_nodeManager->mkBoundVar("t", type);
+  for (size_t i = 0; i < 3; ++i)
+  {
+    for (Node op : {ctor[i].getSelector(), ctor.getSharedSelector(type, i)})
+    {
+      checkToString(d_nodeManager->mkNode(Kind::APPLY_SELECTOR, op, t),
+                    "((_ tuple.select " + std::to_string(i) + ") t)");
+    }
+  }
+}
+
+TEST_F(TestPrinterBlackSmt2, binderDepth)
+{
+  Node x = d_nodeManager->mkBoundVar("x", d_nodeManager->booleanType());
+  Node vars = d_nodeManager->mkNode(Kind::BOUND_VAR_LIST, x);
+  Node f = d_nodeManager->mkNode(Kind::FORALL, vars, x.notNode());
+  std::ostringstream out;
+  options::ioutils::applyOutputLanguage(out, Language::LANG_SMTLIB_V2_6);
+  options::ioutils::applyNodeDepth(out, 1);
+  out << f.notNode();
+  EXPECT_EQ(out.str(), "(not (forall (...)))");
+}
 
 TEST_F(TestPrinterBlackSmt2, regexp_repeat)
 {

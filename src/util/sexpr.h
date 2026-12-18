@@ -57,7 +57,7 @@ void toSExpr(std::ostream& out, const T& t)
   {
     out << (t ? "true" : "false");
   }
-  if constexpr (std::is_integral_v<T>)
+  else if constexpr (std::is_integral_v<T>)
   {
     out << t;
   }

@@ -27,6 +27,14 @@ class TestUtilBlackCardinality : public TestInternal
   std::stringstream ss;
 };
 
+TEST_F(TestUtilBlackCardinality, largeFinite)
+{
+  Cardinality c(Integer(2).pow(64));
+  c ^= c;
+  ss << c;
+  EXPECT_EQ(ss.str(), ">= 2^64");
+}
+
 TEST_F(TestUtilBlackCardinality, cardinalities)
 {
   Cardinality zero(0);

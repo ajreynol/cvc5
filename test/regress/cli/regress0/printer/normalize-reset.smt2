@@ -1,0 +1,15 @@
+; COMMAND-LINE: -o normalize --preprocess-only
+; SCRUBBER: grep '^(assert'
+; EXPECT: (assert (forall ((u00000000 S00000000)) (! (v00000000 u00000000) :qid q00000001)))
+; EXPECT: (assert (forall ((u00000000 S00000000)) (! (v00000000 u00000000) :qid q00000001)))
+(set-logic UF)
+(declare-sort U 0)
+(declare-fun P (U) Bool)
+(assert (forall ((x U)) (! (P x) :qid A)))
+(check-sat)
+(reset)
+(set-logic UF)
+(declare-sort U 0)
+(declare-fun P (U) Bool)
+(assert (forall ((x U)) (! (P x) :qid A)))
+(check-sat)

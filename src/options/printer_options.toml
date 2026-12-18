@@ -19,7 +19,7 @@ name   = "Printing"
   type       = "int64_t"
   default    = "-1"
   minimum    = "-1"
-  help       = "print exprs to depth N (0 == default, -1 == no limit)"
+  help       = "print exprs to depth N (-1 == no limit, the default)"
 
 [[option]]
   name       = "dagThresh"

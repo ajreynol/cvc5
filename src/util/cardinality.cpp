@@ -337,6 +337,10 @@ std::ostream& operator<<(std::ostream& out, const Cardinality& c)
   {
     out << "Cardinality::UNKNOWN";
   }
+  else if (c.isLargeFinite())
+  {
+    out << ">= 2^64";
+  }
   else if (c.isFinite())
   {
     out << c.getFiniteCardinality();

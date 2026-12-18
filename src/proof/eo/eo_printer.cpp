@@ -996,8 +996,7 @@ void EoPrinter::print(EoPrintChannelOut& aout,
       {
         // [1] print the declarations
         printer::smt2::Smt2Printer eprinter(printer::smt2::Variant::eo_variant);
-        // we do not print declarations in a sorted manner to reduce overhead
-        smt::PrintBenchmark pb(nodeManager(), &eprinter, false, &d_tproc);
+        smt::PrintBenchmark pb(nodeManager(), &eprinter, true, &d_tproc);
         std::stringstream outDecl;
         std::stringstream outDef;
         // never letify terms in declarations or definitions

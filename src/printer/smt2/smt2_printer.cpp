@@ -811,12 +811,17 @@ bool Smt2Printer::toStreamBase(std::ostream& out,
            || k == Kind::WITNESS)
   {
     out << '(' << smtKindString(k) << " ";
+    if (toDepth == 0)
+    {
+      out << "(...))";
+      return true;
+    }
     // do not letify the bound variable list
     toStream(out, n[0], nullptr, toDepth);
     out << " ";
     bool needsPrintAnnot = false;
     size_t dag = options::ioutils::getDagThresh(out);
-    size_t newDepth = (toDepth < 0 ? toDepth : toDepth - 1);
+    int newDepth = (toDepth < 0 ? toDepth : toDepth - 1);
     std::stringstream annot;
     if (n.getNumChildren() == 3)
     {
@@ -965,7 +970,7 @@ bool Smt2Printer::toStreamBase(std::ostream& out,
       if (dt.isTuple())
       {
         stillNeedToPrintParams = false;
-        out << "(_ tuple.select " << DType::indexOf(op) << ")";
+        out << "(_ tuple.select " << dt[0].getSelectorIndexInternal(op) << ")";
       }
       else if (dt.isNullable())
       {
