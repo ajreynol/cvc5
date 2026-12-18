@@ -55,10 +55,10 @@ class StringsFmf : protected EnvObj
   /** String sum of lengths decision strategy
    *
    * This decision strategy enforces that len(x_1) + ... + len(x_k) <= n
-   * for a minimal natural number n, where x_1, ..., x_n is the list of
+   * for a minimal natural number n, where x_1, ..., x_k is the list of
    * input variables of the problem of type String.
    *
-   * This decision strategy is enabled by option::stringsFmf().
+   * This decision strategy is enabled by the stringFMF option.
    */
   class StringSumLengthDecisionStrategy : public DecisionStrategyFmf
   {

@@ -71,6 +71,9 @@ std::ostream& operator<<(std::ostream& o, Token t)
     case Token::GET_LEARNED_LITERALS_TOK:
       o << "GET_LEARNED_LITERALS_TOK";
       break;
+    case Token::GET_MODEL_DOMAIN_ELEMENTS_TOK:
+      o << "GET_MODEL_DOMAIN_ELEMENTS_TOK";
+      break;
     case Token::GET_MODEL_TOK: o << "GET_MODEL_TOK"; break;
     case Token::GET_OPTION_TOK: o << "GET_OPTION_TOK"; break;
     case Token::GET_PROOF_TOK: o << "GET_PROOF_TOK"; break;

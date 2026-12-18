@@ -138,8 +138,8 @@ void TheoryArith::preRegisterTerm(TNode n)
     {
       std::stringstream ss;
       ss << "Support for arithmetic extensions (required for " << k
-         << ") not available in this configuration, try "
-            "--arith-exp.";
+         << ") not available in this configuration"
+         << (isUnrestricted() ? ", try --arith-exp." : ".");
       throw SafeLogicException(ss.str());
     }
     if (d_nonlinearExtension == nullptr)

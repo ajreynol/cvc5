@@ -396,6 +396,15 @@ TEST_F(TestApiBlackSolver, declareDatatype)
   std::vector<DatatypeConstructorDecl> ctors3 = {cons2, nil3};
   ASSERT_NO_THROW(d_solver->declareDatatype(std::string(""), ctors3));
 
+  try
+  {
+    d_solver->declareDatatype("D", {DatatypeConstructorDecl()});
+    FAIL() << "Expected a null constructor diagnostic";
+  }
+  catch (const CVC5ApiException& e)
+  {
+    EXPECT_NE(e.getMessage().find("'ctors' at index 0"), std::string::npos);
+  }
   // must have at least one constructor
   std::vector<DatatypeConstructorDecl> ctors4;
   ASSERT_THROW(d_solver->declareDatatype(std::string("c"), ctors4),

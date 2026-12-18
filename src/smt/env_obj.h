@@ -82,6 +82,8 @@ class EnvObj
 
   /** Get the options object (const version only) via Env. */
   const Options& options() const;
+  /** Whether the current solver permits expert options. */
+  bool isUnrestricted() const;
 
   /** Get a pointer to the Context via Env. */
   context::Context* context() const;

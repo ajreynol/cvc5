@@ -183,7 +183,8 @@ void TheoryFiniteFields::preRegisterTerm(TNode node)
   else if (!options().ff.ff)
   {
     std::stringstream ss;
-    ss << "Finite fields not available in this configuration, try --ff.";
+    ss << "Finite fields not available in this configuration"
+       << (isUnrestricted() ? ", try --ff." : ".");
     throw SafeLogicException(ss.str());
   }
   if (d_subTheories.count(fieldTy) == 0)

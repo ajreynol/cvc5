@@ -308,8 +308,7 @@ void OptionsHandler::checkBvSatSolver(const std::string& flag,
         && d_options->bv.bitblastModeWasSetByUser)
     {
       std::stringstream ss;
-      ss << m << " does not support lazy bit-blasting." << std::endl
-         << "Try --bv-sat-solver=minisat";
+      ss << m << " does not support lazy bit-blasting.";
       throw OptionException(ss.str());
     }
     if (!d_options->bv.bitvectorToBoolWasSetByUser)

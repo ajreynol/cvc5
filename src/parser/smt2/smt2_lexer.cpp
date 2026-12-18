@@ -241,7 +241,7 @@ Token Smt2Lexer::computeNextToken()
           // parse [0-9]+
           if (!parseNonEmptyCharList(CharacterClass::DECIMAL_DIGIT))
           {
-            parseError("Error expected decimal string following .");
+            parseError("Error expected decimal string following /");
           }
         }
         else

@@ -306,8 +306,8 @@ Node StringsPreprocess::reduce(Node t,
                     r)
              .notNode()});
     // skk != -1 =>
-    //   skk >= n ^ exists l. (0 <= l < len(s) - skk) ^ in_re(substr(s, skk, l),
-    //   r))
+    //   skk >= n ^ exists l. (0 <= l <= len(s) - skk) ^ in_re(substr(s, skk,
+    //   l), r))
     Node match = nm->mkNode(
         Kind::OR,
         retNegOne,
@@ -829,7 +829,7 @@ Node StringsPreprocess::reduce(Node t,
                                y)
                         .negate()});
     // forall l. 0 < l < Ul(i + 1) =>
-    //   ~in_re(substr(x, Uf(i + 1) - Ul(i + 1), l), y')
+    //   ~in_re(substr(x, Uf(i + 1) - Ul(i + 1), l), y)
     flem.push_back(utils::mkForallInternal(nm, bvll, shortestMatchBody));
     Node pfxMatch =
         nm->mkNode(Kind::STRING_SUBSTR, x, ufi, nm->mkNode(Kind::SUB, ii, ufi));
@@ -857,7 +857,7 @@ Node StringsPreprocess::reduce(Node t,
     //     Ul(i + 1) > 0 ^
     //     in_re(substr(x, ii, Ul(i + 1)), y') ^
     //     forall l. 0 < l < Ul(i + 1) =>
-    //       ~in_re(substr(x, ii, l), y')
+    //       ~in_re(substr(x, ii, l), y)
     //     Us(i) = substr(x, Uf(i), ii - Uf(i)) ++ z ++ Us(i + 1)
     // where ii = indexof_re(x, yp, Uf(i)), Ul(i + 1) = Uf(i + 1) - ii,
     // and y' = re.diff(y, "").

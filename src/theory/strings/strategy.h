@@ -109,10 +109,8 @@ class Strategy : protected EnvObj
  private:
   /** add strategy step
    *
-   * This adds (s,effort) as a strategy step to the vectors d_infer_steps and
-   * d_infer_step_effort. This indicates that a call to runInferStep should
-   * be run as the next step in the strategy. If addBreak is true, we add
-   * a BREAK to the strategy following this step.
+   * Append (s, effort) to d_infer_steps, followed by a BREAK if addBreak
+   * is true.
    */
   void addStrategyStep(InferStep s, int effort = 0, bool addBreak = true);
   /** is strategy initialized */

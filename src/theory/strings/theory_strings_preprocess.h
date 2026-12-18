@@ -31,10 +31,8 @@ namespace strings {
 
 /** Strings preprocessor
  *
- * This class is responsible for extended function reductions. It is used as
- * a preprocessor when --no-strings-lazy-pp is enabled. By default, it is
- * used for reducing extended functions on-demand during the "extended function
- * reductions" inference schema of TheoryStrings.
+ * Reduces extended functions during preprocessing or on demand in
+ * TheoryStrings, depending on when the reduction is requested.
  */
 class StringsPreprocess : protected EnvObj
 {

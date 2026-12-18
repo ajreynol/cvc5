@@ -395,43 +395,16 @@ class SatProofManager : protected EnvObj
    * This method builds the proof of conclusion from the resolution chain
    * currently saved in d_resLinks.
    *
-   * First each saved redundant literals in d_redundantLits is processed via
-   * processRedundantLit. The literals in the resolution chain's conclusion are
-   * used to verifynig which literals in the computed explanations are
-   * redundant, i.e., don't occur in conclusionLits. The nessary resolution
-   * steps will be added to d_resLinks.
+   * Process redundant literals in d_redundantLits, adding the resolution
+   * links needed to eliminate literals absent from conclusionLits.
    *
-   * The proof to be built will be a CHAIN_RESOLUTION step, whose children and
-   * arguments will be retrieved from traversing d_resLinks. Consider the
-   * following d_resLinks (where each [~]li is its node equivalent):
+   * Build one CHAIN_M_RESOLUTION step with the clauses in d_resLinks as
+   * premises. The first argument is the SAT solver's conclusion, which may
+   * have reordered or deduplicated literals. The remaining arguments list
+   * the pivot polarities and pivots in resolution order.
    *
-   * - <(or l3 l5 l6 l7), null>
-   * - <~l5, l5>
-   * - <(or ~l6 l7), l6>
-   * - <(or l4 ~l7), l7>
-   *
-   * The resulting children and arguments for the CHAIN_RESOLUTION proof step
-   * would be:
-   * - [(or l3 l5 l6 l7), ~l5, (or ~l6 l7), (or l4 ~l7)]
-   * - [l5, l6, l7]
-   * and the proof step
-   *
-   *   (or l3 l5 l6 l7)   ~l5   (or ~l6 l7)   (or l4 ~l7)
-   *   --------------------------------------------------- CHAIN_RES_{l5,l6,l7}
-   *                           (or l3 l4)
-   *
-   * The conclusion of the CHAIN_RES proof step is *not* the given conclusion of
-   * this method. This is because conclusion is the node equivalent of the
-   * clause in the SAT solver, which is kept modulo duplicates, reordering, and
-   * double negation elimination. Therefore we generate the above step in the
-   * correct way for the semantics of CHAIN_RES, based on its children and
-   * arguments, via the d_pnm's proof checker. The resulting node n is fed into
-   * the clause normalization in TheoryProofStepBuffer, which reduces n to
-   * conclusion.
-   *
-   * All the proof steps generated to conclude conclusion from the premises in
-   * d_resLinks are saved into d_resChainPg, which is saved as the proof
-   * generator for lazy step added to d_resChains for the conclusion.
+   * Store the step in d_resChainPg and register it as a lazy step of
+   * d_resChains for the conclusion.
    *
    * @param conclusion the node-level conclusion of the resolution chain
    * @param conclusionLits the set of literals in the conclusion
@@ -487,7 +460,7 @@ class SatProofManager : protected EnvObj
    * If a literal is propagated, i.e., it has a reason in the SAT solver, that
    * clause is retrieved. This method is then called recursively on the negation
    * of each of reason's literals (that is not lit). Afterwards a
-   * CHAIN_RESOLUTION proof step is created to conclude lit from the reason and
+   * CHAIN_M_RESOLUTION proof step is created to conclude lit from the reason and
    * its literals, other than lit, negations.
    *
    * This method also tracks all the literals and clauses, at the node level,
@@ -537,7 +510,7 @@ class SatProofManager : protected EnvObj
    * First, explainLit is called recursively on the negated literals from
    * the conflict clause.
    *
-   * Second, a CHAIN_RESOLUTION proof step is added between
+   * Second, a CHAIN_M_RESOLUTION proof step is added between
    * the conflict clause and its negated literals, concluding false.
    *
    * Third, until a fix point, the refutation proof is connected, by calling

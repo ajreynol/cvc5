@@ -7038,7 +7038,7 @@ Sort Solver::declareDatatype(
       << "a datatype declaration with at least one constructor";
   for (size_t i = 0, size = ctors.size(); i < size; i++)
   {
-    CVC5_API_SOLVER_CHECK_DTCTORDECL_AT_INDEX(ctors[i], ctorsr, i);
+    CVC5_API_SOLVER_CHECK_DTCTORDECL_AT_INDEX(ctors[i], ctors, i);
     CVC5_API_CHECK(!ctors[i].isResolved())
         << "cannot use a constructor for multiple datatypes";
   }

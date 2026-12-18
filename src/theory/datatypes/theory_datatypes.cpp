@@ -376,8 +376,8 @@ void TheoryDatatypes::preRegisterTerm(TNode n)
       if (!options().datatypes.datatypesExp)
       {
         std::stringstream ss;
-        ss << "Codatatypes not available in this configuration, try "
-              "--datatypes-exp.";
+        ss << "Codatatypes not available in this configuration"
+           << (isUnrestricted() ? ", try --datatypes-exp." : ".");
         throw SafeLogicException(ss.str());
       }
     }
@@ -394,8 +394,8 @@ void TheoryDatatypes::preRegisterTerm(TNode n)
     {
       Assert(!options().datatypes.datatypesExp);
       std::stringstream ss;
-      ss << "Match terms not available in this configuration, try "
-            "--datatypes-exp.";
+      ss << "Match terms not available in this configuration"
+         << (isUnrestricted() ? ", try --datatypes-exp." : ".");
       throw SafeLogicException(ss.str());
     }
     break;

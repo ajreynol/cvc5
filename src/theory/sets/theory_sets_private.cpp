@@ -213,8 +213,8 @@ void TheorySetsPrivate::ensureCardinalityEnabled()
     if (!options().sets.setsCardExp)
     {
       std::stringstream ss;
-      ss << "Set cardinality is not supported in this configuration, try "
-            "--sets-card-exp.";
+      ss << "Set cardinality is not supported in this configuration"
+         << (isUnrestricted() ? ", try --sets-card-exp." : ".");
       throw SafeLogicException(ss.str());
     }
     d_hasEnabledCard = true;
@@ -232,8 +232,8 @@ void TheorySetsPrivate::ensureRelationsEnabled()
     if (!options().sets.relsExp)
     {
       std::stringstream ss;
-      ss << "Relations are not supported in this configuration, try "
-            "--rels-exp.";
+      ss << "Relations are not supported in this configuration"
+         << (isUnrestricted() ? ", try --rels-exp." : ".");
       throw SafeLogicException(ss.str());
     }
     d_hasEnabledRels = true;

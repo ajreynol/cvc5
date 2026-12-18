@@ -13,6 +13,7 @@
 
 #include "smt/env_obj.h"
 
+#include "options/base_options.h"
 #include "options/options.h"
 #include "smt/env.h"
 #include "theory/rewriter.h"
@@ -54,6 +55,11 @@ Node EnvObj::evaluate(TNode n,
 }
 
 const Options& EnvObj::options() const { return d_env.getOptions(); }
+
+bool EnvObj::isUnrestricted() const
+{
+  return options().base.safeMode == options::SafeMode::UNRESTRICTED;
+}
 
 context::Context* EnvObj::context() const { return d_env.getContext(); }
 

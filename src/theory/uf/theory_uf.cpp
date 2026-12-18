@@ -105,7 +105,8 @@ void TheoryUF::finishInit()
     {
       std::stringstream ss;
       ss << "Logic with cardinality constraints not available in this "
-            "configuration, try --uf-card-exp.";
+            "configuration"
+         << (isUnrestricted() ? ", try --uf-card-exp." : ".");
       throw SafeLogicException(ss.str());
     }
   }
@@ -125,8 +126,8 @@ void TheoryUF::finishInit()
     if (!options().uf.ufHoExp)
     {
       std::stringstream ss;
-      ss << "Higher-order logic not available in this configuration, try "
-            "--uf-ho-exp.";
+      ss << "Higher-order logic not available in this configuration"
+         << (isUnrestricted() ? ", try --uf-ho-exp." : ".");
       throw SafeLogicException(ss.str());
     }
     d_equalityEngine->addFunctionKind(Kind::HO_APPLY);
@@ -222,7 +223,10 @@ void TheoryUF::notifyFact(TNode atom,
           std::stringstream ss;
           ss << "Cardinality constraint " << atom
              << " was asserted, but the logic does not allow it." << std::endl;
-          ss << "Try using a logic containing \"UFC\"." << std::endl;
+          if (isUnrestricted())
+          {
+            ss << "Try using a logic containing \"UFC\"." << std::endl;
+          }
           throw Exception(ss.str());
         }
         else
@@ -264,7 +268,8 @@ TrustNode TheoryUF::ppRewrite(TNode node, std::vector<SkolemLemma>& lems)
         ss << "Function terms";
       }
       ss << " are only supported with "
-            "higher-order logic. Try adding the logic prefix HO_.";
+            "higher-order logic."
+         << (isUnrestricted() ? " Try adding the logic prefix HO_." : "");
       throw LogicException(ss.str());
     }
   }
@@ -276,9 +281,8 @@ TrustNode TheoryUF::ppRewrite(TNode node, std::vector<SkolemLemma>& lems)
       // logic exception if higher-order is not enabled
       std::stringstream ss;
       ss << "UF received an application whose operator has higher-order type "
-         << node
-         << ", which is only supported with higher-order logic. Try adding "
-            "the logic prefix HO_.";
+         << node << ", which is only supported with higher-order logic."
+         << (isUnrestricted() ? " Try adding the logic prefix HO_." : "");
       throw LogicException(ss.str());
     }
   }
@@ -326,7 +330,8 @@ void TheoryUF::preRegisterTerm(TNode node)
       {
         std::stringstream ss;
         ss << "Partial function applications are only supported with "
-              "higher-order logic. Try adding the logic prefix HO_.";
+              "higher-order logic."
+           << (isUnrestricted() ? " Try adding the logic prefix HO_." : "");
         throw LogicException(ss.str());
       }
       preRegisterFunctionTerm(node);
@@ -383,8 +388,8 @@ void TheoryUF::preRegisterTerm(TNode node)
       else if (node.getType().isFunction())
       {
         std::stringstream ss;
-        ss << "Function terms are only supported with higher-order logic. Try "
-              "adding the logic prefix HO_.";
+        ss << "Function terms are only supported with higher-order logic."
+           << (isUnrestricted() ? " Try adding the logic prefix HO_." : "");
         throw LogicException(ss.str());
       }
       break;

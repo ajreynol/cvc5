@@ -7,10 +7,7 @@
  * directory for licensing information.
  * ****************************************************************************
  *
- * [[ Add one-line brief description here ]]
- *
- * [[ Add lengthier description here ]]
- * \todo document this file
+ * Communication between the SAT solver and the theory engine.
  */
 #include "prop/theory_proxy.h"
 

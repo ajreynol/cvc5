@@ -263,10 +263,11 @@ std::vector<Term> ParserState::bindBoundVarsCtx(
       // below.
       Warning() << "Constructing a fresh variable for " << i.first
                 << " since this symbol occurs in a let term that is present in "
-                   "the current context. Set fresh-binders to true or use -q "
-                   "to avoid "
-                   "this warning."
-                << std::endl;
+                   "the current context. "
+                << (d_solver->getOption("safe-mode") == "unrestricted"
+                        ? "Set fresh-binders to true or use"
+                        : "Use")
+                << " -q to avoid this warning." << std::endl;
     }
     v = bindBoundVar(i.first, i.second, reqFresh);
     vars.push_back(v);

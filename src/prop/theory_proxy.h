@@ -94,7 +94,8 @@ class TheoryProxy : protected EnvObj, public Registrar
   void notifySkolemDefinition(Node lem, TNode skolem);
   /**
    * Notify a lemma or input assertion, possibly corresponding to a skolem
-   * definition. This is called after pushing the lemma to the SAT solver.
+   * definition. Input assertions are reported before SAT conversion and
+   * lemmas after they have been sent to the SAT solver.
    */
   void notifyAssertion(Node lem,
                        TNode skolem = TNode::null(),

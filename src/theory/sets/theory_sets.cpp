@@ -144,8 +144,8 @@ TrustNode TheorySets::ppRewrite(TNode n,
     if (!options().sets.setsExp)
     {
       std::stringstream ss;
-      ss << "Extended set operators are not supported in default mode, try "
-            "--sets-exp.";
+      ss << "Extended set operators are not supported in default mode"
+         << (isUnrestricted() ? ", try --sets-exp." : ".");
       throw LogicException(ss.str());
     }
   }
@@ -168,7 +168,8 @@ TrustNode TheorySets::ppRewrite(TNode n,
       std::stringstream ss;
       ss << "Term of kind " << nk
          << " are only supported with "
-            "higher-order logic. Try adding the logic prefix HO_.";
+            "higher-order logic."
+         << (isUnrestricted() ? " Try adding the logic prefix HO_." : "");
       throw LogicException(ss.str());
     }
   }

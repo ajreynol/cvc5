@@ -616,7 +616,7 @@ bool SynthConjecture::doCheck()
       std::stringstream ss;
       ss << "Warning: The SyGuS solver failed to verify a candidate solution, "
             "likely due to the base logic being undecidable.";
-      if (!options().quantifiers.fullSygusVerify)
+      if (isUnrestricted() && !options().quantifiers.fullSygusVerify)
       {
         ss << " The option --full-sygus-verify can be used to put more effort "
               "into verifying individual candidate solutions.";

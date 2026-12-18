@@ -40,16 +40,9 @@ class RemoveTermFormulas : protected EnvObj
   ~RemoveTermFormulas();
 
   /**
-   * By introducing skolem variables, this function removes all occurrences of:
-   * (1) term ITEs,
-   * (2) terms of type Boolean that are not Boolean term variables,
-   * (3) lambdas, and
-   * (4) Hilbert choice expressions.
-   * from assertions.
-   * All additional assertions are pushed into assertions. iteSkolemMap
-   * contains a map from introduced skolem variables to the index in
-   * assertions containing the new definition created in conjunction
-   * with that skolem variable.
+   * Introduce skolems for (1) non-Boolean ITEs and (2) Boolean expressions
+   * in term positions. Append the defining lemmas and their skolems to
+   * newAsserts.
    *
    * As an example of (1):
    *   f( (ite C 0 1)) = 2
@@ -60,22 +53,6 @@ class RemoveTermFormulas : protected EnvObj
    *   g( (and C1 C2) ) = 3
    * becomes
    *   g( k ) = 3 ^ ( k <=> (and C1 C2) )
-   *
-   * As an example of (3):
-   *   (lambda x. t[x]) = f
-   * becomes
-   *   (forall x. k(x) = t[x]) ^ k = f
-   * where k is a fresh skolem function.
-   * This is sometimes called "lambda lifting"
-   *
-   * As an example of (4):
-   *   (witness x. P( x ) ) = t
-   * becomes
-   *   P( k ) ^ k = t
-   * where k is a fresh skolem constant.
-   *
-   * With reportDeps true, report reasoning dependences to the proof
-   * manager (for unsat cores).
    *
    * @param assertion The assertion to remove term formulas from
    * @param newAsserts The new assertions corresponding to axioms for newly

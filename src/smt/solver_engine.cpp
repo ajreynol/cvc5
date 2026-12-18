@@ -116,7 +116,6 @@ SolverEngine::SolverEngine(NodeManager* nm, const Options* optr)
       d_quantElimSolver(nullptr),
       d_userLogicSet(false),
       d_safeOptsSetRegularOption(false),
-      d_safeOptsSetRegularOptionToDefault(false),
       d_isInternalSubsolver(false),
       d_stats(nullptr)
 {
@@ -2427,15 +2426,6 @@ void SolverEngine::setOption(const std::string& key,
       // option exception
       std::stringstream ss;
       ss << "expert option " << key << " cannot be set in " << modeName << ".";
-      // If we are setting to a default value, the exception can be avoided
-      // by omitting the expert option.
-      if (getOption(key) == value)
-      {
-        // note this is not the case for options which safe mode explicitly
-        // disables.
-        ss << " The value for " << key << " is already its current value ("
-           << value << "). Omitting this option may avoid this exception.";
-      }
       throw FatalOptionException(ss.str());
     }
     else if (oinfo.category == options::OptionInfo::Category::REGULAR)
@@ -2465,8 +2455,6 @@ void SolverEngine::setOption(const std::string& key,
       {
         d_safeOptsSetRegularOption = true;
         d_safeOptsRegularOption = key;
-        d_safeOptsRegularOptionValue = value;
-        d_safeOptsSetRegularOptionToDefault = (getOption(key) == value);
       }
       else
       {
@@ -2474,23 +2462,6 @@ void SolverEngine::setOption(const std::string& key,
         std::stringstream ss;
         ss << "cannot set two regular options (" << d_safeOptsRegularOption
            << " and " << key << ") in " << modeName << ".";
-        // similar to above, if setting to default value for either of the
-        // regular options.
-        for (size_t i = 0; i < 2; i++)
-        {
-          const std::string& rkey = i == 0 ? d_safeOptsRegularOption : key;
-          const std::string& rvalue =
-              i == 0 ? d_safeOptsRegularOptionValue : value;
-          bool isDefault = i == 0 ? d_safeOptsSetRegularOptionToDefault
-                                  : (getOption(key) == value);
-          if (isDefault)
-          {
-            // note this is not the case for options which safe mode
-            // explicitly disables.
-            ss << " The value for " << rkey << " is already its current value ("
-               << rvalue << "). Omitting this option may avoid this exception.";
-          }
-        }
         throw FatalOptionException(ss.str());
       }
     }

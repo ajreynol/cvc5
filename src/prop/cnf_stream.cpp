@@ -120,7 +120,7 @@ void CnfStream::ensureLiteral(TNode n)
   AlwaysAssertArgument(
       hasLiteral(n) || n.getType().isBoolean(),
       n,
-      "ProofCnfStream::ensureLiteral() requires a node of Boolean type.\n"
+      "CnfStream::ensureLiteral() requires a node of Boolean type.\n"
       "got node: %s\n"
       "its type: %s\n",
       n.toString().c_str(),
@@ -177,7 +177,7 @@ SatLiteral CnfStream::newLiteral(TNode node,
   SatLiteral lit;
   if (!hasLiteral(node))
   {
-    Trace("cnf") << d_name << "::newLiteral: node already registered\n";
+    Trace("cnf") << d_name << "::newLiteral: registering new node\n";
     // If no literal, we'll make one
     if (node.getKind() == Kind::CONST_BOOLEAN)
     {
@@ -755,9 +755,8 @@ void CnfStream::convertAndAssertIte(TNode node, bool negated)
   assertClause(nnode, clause2);
 }
 
-// At the top level we must ensure that all clauses that are asserted are
-// not unit, except for the direct assertions. This allows us to remove the
-// clauses later when they are not needed anymore (lemmas for example).
+// Top-level literals yield unit clauses for both input assertions and
+// lemmas, including literals obtained by splitting a conjunction.
 void CnfStream::convertAndAssert(TNode node, bool removable, bool negated)
 {
   Trace("cnf") << "convertAndAssert(" << node

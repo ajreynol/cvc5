@@ -307,7 +307,6 @@ void SatProofManager::endResChain(Node conclusion,
   // rule here by explicitly computing the detailed steps, but leave this for
   // post-processing.
   ProofStep ps(ProofRule::CHAIN_M_RESOLUTION, children, args);
-  // note that we must tell the proof generator to overwrite if repeated
   d_resChainPg.addStep(conclusion, ps);
   // the premises of this resolution may not have been justified yet, so we do
   // not pass assumptions to check closedness

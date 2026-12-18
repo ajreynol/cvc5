@@ -323,8 +323,8 @@ TrustNode TheoryArrays::ppRewrite(TNode term,
     if (k == Kind::STORE_ALL)
     {
       std::stringstream ss;
-      ss << "Term of kind `" << k
-         << "` not supported in default mode, try `--arrays-exp`.";
+      ss << "Term of kind `" << k << "` not supported in default mode"
+         << (isUnrestricted() ? ", try `--arrays-exp`." : ".");
       throw LogicException(ss.str());
     }
   }

@@ -765,8 +765,8 @@ void TheoryFp::preRegisterTerm(TNode node)
   if (!options().fp.fp)
   {
     std::stringstream ss;
-    ss << "Floating points not available in this configuration, try "
-          "--fp.";
+    ss << "Floating points not available in this configuration"
+       << (isUnrestricted() ? ", try --fp." : ".");
     throw SafeLogicException(ss.str());
   }
   if (!options().fp.fpExp)

@@ -1112,7 +1112,9 @@ void Smt2State::checkLogicAllowsFunctions()
         "Functions (of non-zero arity) cannot "
         "be declared in logic "
         + d_logic.getLogicString()
-        + ". Try including UF or adding the prefix HO_.");
+        + (d_solver->getOption("safe-mode") == "unrestricted"
+               ? ". Try including UF or adding the prefix HO_."
+               : ". Try including UF."));
   }
 }
 
@@ -1550,9 +1552,10 @@ Term Smt2State::applyParseOp(const ParseOp& p, std::vector<Term>& args)
         {
           if (s.isFunction())
           {
-            parseError(
-                "Cannot apply equality to functions unless logic is prefixed "
-                "by HO_.");
+            parseError(d_solver->getOption("safe-mode") == "unrestricted"
+                           ? "Cannot apply equality to functions unless logic "
+                             "is prefixed by HO_."
+                           : "Cannot apply equality to functions.");
           }
         }
         if (s.isReal())
@@ -1700,9 +1703,10 @@ Term Smt2State::applyParseOp(const ParseOp& p, std::vector<Term>& args)
       {
         if (!isHoEnabled())
         {
-          parseError(
-              "Cannot partially apply functions unless logic is prefixed by "
-              "HO_.");
+          parseError(d_solver->getOption("safe-mode") == "unrestricted"
+                         ? "Cannot partially apply functions unless logic is "
+                           "prefixed by HO_."
+                         : "Cannot partially apply functions.");
         }
         Trace("parser") << "Partial application of " << args[0];
         Trace("parser") << " : #argTypes = " << arity;

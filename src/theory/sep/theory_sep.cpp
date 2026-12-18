@@ -134,8 +134,8 @@ void TheorySep::preRegisterTerm(TNode n)
     if (!options().sep.sep)
     {
       std::stringstream ss;
-      ss << "Separation logic not available in this configuration, try "
-            "--sep.";
+      ss << "Separation logic not available in this configuration"
+         << (isUnrestricted() ? ", try --sep." : ".");
       throw SafeLogicException(ss.str());
     }
     ensureHeapTypesFor(n);

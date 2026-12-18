@@ -67,10 +67,7 @@ class Assertions : protected EnvObj
    */
   void setAssumptions(const std::vector<Node>& assumptions);
   /**
-   * Add a formula to the current context: preprocess, do per-theory
-   * setup, use processAssertionList(), asserting to T-solver for
-   * literals and conjunction of literals.  Returns false if
-   * immediately determined to be inconsistent.
+   * Check that n is Boolean and record it in the current context.
    *
    * @throw TypeCheckingException, LogicException
    */
@@ -103,8 +100,7 @@ class Assertions : protected EnvObj
    */
   Node getDefinitionQuant(const Node& def) const;
   /**
-   * Get the list of assumptions, which are those registered to this class
-   * on initializeCheckSat.
+   * Get the assumptions registered by setAssumptions.
    */
   std::vector<Node>& getAssumptions();
 
@@ -116,13 +112,8 @@ class Assertions : protected EnvObj
    */
   void ensureBoolean(const Node& n);
   /**
-   * Adds a formula to the current context.  Action here depends on
-   * the SimplificationMode (in the current Options scope); the
-   * formula might be pushed out to the propositional layer
-   * immediately, or it might be simplified and kept, or it might not
-   * even be simplified.
-   * The arguments isInput and isAssumption are used for bookkeeping for unsat
-   * cores.
+   * Record n in the assertion list. If isFunDef is true, n is a function
+   * definition. Eligible definitions are recorded as top-level substitutions.
    * The argument maybeHasFv should be set to true if the assertion may have
    * free variables. By construction, assertions from the smt2 parser are
    * guaranteed not to have free variables. However, other cases such as

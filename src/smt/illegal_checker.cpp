@@ -226,26 +226,26 @@ void IllegalChecker::checkAssertionsInternal(const Assertions& as)
       std::stringstream ss;
       ss << "Cannot handle assertion with term of kind " << k
          << " in this configuration.";
-      // suggested options only in non-safe builds
-#if !defined(CVC5_SAFE_MODE) && !defined(CVC5_STABLE_MODE)
-      if (k == Kind::STORE_ALL)
+      if (isUnrestricted())
       {
-        ss << " Try --arrays-exp.";
-      }
-      else
-      {
-        theory::TheoryId tid = theory::kindToTheoryId(k);
-        // if the kind was disabled based a theory, report it.
-        switch (tid)
+        if (k == Kind::STORE_ALL)
         {
-          case theory::THEORY_FF: ss << " Try --ff."; break;
-          case theory::THEORY_FP: ss << " Try --fp."; break;
-          case theory::THEORY_BAGS: ss << " Try --bags."; break;
-          case theory::THEORY_SEP: ss << " Try --sep."; break;
-          default: break;
+          ss << " Try --arrays-exp.";
+        }
+        else
+        {
+          theory::TheoryId tid = theory::kindToTheoryId(k);
+          // if the kind was disabled based a theory, report it.
+          switch (tid)
+          {
+            case theory::THEORY_FF: ss << " Try --ff."; break;
+            case theory::THEORY_FP: ss << " Try --fp."; break;
+            case theory::THEORY_BAGS: ss << " Try --bags."; break;
+            case theory::THEORY_SEP: ss << " Try --sep."; break;
+            default: break;
+          }
         }
       }
-#endif
       throw SafeLogicException(ss.str());
     }
     if (isHol)
@@ -300,8 +300,10 @@ void IllegalChecker::checkFunctionTerms(TNode n)
               || (cc.isVar() && tsm.get().hasSubstitution(cc))))
       {
         throw LogicException(
-            "Function terms are only supported with higher-order logic. Try "
-            "adding the logic prefix HO_.");
+            isUnrestricted()
+                ? "Function terms are only supported with higher-order logic. "
+                  "Try adding the logic prefix HO_."
+                : "Function terms are only supported with higher-order logic.");
       }
       visit.push_back(cc);
     }
