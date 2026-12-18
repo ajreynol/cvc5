@@ -260,7 +260,6 @@ inline std::ostream& operator<<(std::ostream& out, RewriteRuleId ruleId)
     case ExtractNot: out << "ExtractNot"; return out;
     case DoubleNeg: out << "DoubleNeg"; return out;
     case NotConcat: out << "NotConcat"; return out;
-    case UltSelf: out << "UltSelf"; return out;
     case UltZero: out << "UltZero"; return out;
     case UleZero: out << "UleZero"; return out;
     case ZeroUle: out << "ZeroUle"; return out;
@@ -292,6 +291,7 @@ inline std::ostream& operator<<(std::ostream& out, RewriteRuleId ruleId)
     case SdivoEliminate: out << "SdivoEliminate"; return out;
     case SsuboEliminate: out << "SsuboEliminate"; return out;
     case NotIdemp: out << "NotIdemp"; return out;
+    case UltSelf: out << "UltSelf"; return out;
     case UleSelf: out << "UleSelf"; return out;
     case FlattenAssocCommut: out << "FlattenAssocCommut"; return out;
     case FlattenAssocCommutNoDuplicates:
