@@ -1,16 +1,15 @@
 # PR plan: `--eager-e-matching` to cvc5 main
 
-As of 2026-12-22, `cvcm/main` is at `d3f784a339` (#13380, C9).
-The integration branch `eagerInst-z3-3` includes it via `0329e8d5c3`.
+As of 2026-12-22, `cvcm/main` is at `ba2ef6042a` (#13438, C10).
+The integration branch `eagerInst-z3-3` includes it via `aba837ddce`.
 The estimates below compare the branch with that base. Aim for
 **at most ~800 changed lines per PR**, counting comments.
 
-**C10 is next.** Use `ajreynol:eager-c10-mam-code-trees` against
-`cvc5:main`. It starts `mam.cpp` with the instructions, `CodeTree` and
-`CodeTreeManager`, and adds its CMake entry. It needs no new stubs: the two
-helpers at the top of the file that call later code, `isGroundPat` and
-`mkPatENode`, move to C11, which has their first uses. C11 starts the
-`Compiler`.
+**C11 is next.** Use `ajreynol:eager-c11-mam-compiler` against
+`cvc5:main` (+646/−2). It adds the part of `Compiler` that compiles a
+pattern into a new code tree, the helpers `isGroundPat` and `mkPatENode`, and
+stubs for `SmtContext::internalize` and `QuantifierManager::getGeneration`.
+C12 adds the rest of `Compiler`: insertion into an existing tree.
 
 | Area | Lines |
 |---|---|
@@ -18,7 +17,7 @@ helpers at the top of the file that call later code, `isGroundPat` and
 | Options, `set_defaults`, prop engine policy, module creation, CMake, the `notifyMasterMerge` hook and `getSkolemizationLemma` | +167, −18 |
 | Regressions, `regress0/quantifiers/eager/` (37 files + CMake) | +623 |
 
-**12 PRs remain**, including C10. Ten cover the core (C10–C15, H3,
+**11 PRs remain**, including C11. Nine cover the core (C11–C15, H3,
 C17–C19). W1 and W2 enable the module and add regressions. Each PR should
 build, link and pass CI on its own. Temporary stubs cover callbacks whose
 implementations land later. The solver creates no module until W1.
@@ -112,6 +111,9 @@ implementations land later. The solver creates no module until W1.
     finding those matches again;
   - `initSearch` and `QiQueue::notifyPop` are gone. C15 and C17 land
     without them.
+- [x] C10 landed in #13438 (`ba2ef6042a`, 2026-12-22), +709. The only
+      difference from the branch is `[[maybe_unused]]` on `TaggedPtr::tag`
+      and `TaggedPtr::untag` (see "Notes on the splits").
 
 At `0329e8d5c3`, the files in `src/theory/quantifiers/eager/` that have
 landed match main at `d3f784a339`, except for the threshold lookup in
@@ -202,7 +204,8 @@ objects, in landing order (checked again after C2, see "Landing order"):
 | `smt_context` (C17) | `EagerEMatching::{mkInstance, mkSkolemization, sendLemma}` | C19 |
 | `eager_e_matching` (C19) | `FactFeed::{FactFeed, flush}` | same PR (C19) |
 
-Main has seven `SmtContext` stubs after C9. C10 adds none.
+Main has seven stubs after C10, all in `SmtContext`. C11 adds two, one of
+them in `QuantifierManager`.
 After C15, eight remain, all in `SmtContext`.
 
 The three groups of headers follow the first caller of each component.
@@ -222,15 +225,15 @@ The three groups of headers follow the first caller of each component.
 
 ### Landing order
 
-C1–C4, H1 + C5, H2 + C6, C8 and C9 have merged. The remaining order is
-**C10–C15, H3, C17, C18, C19, W1, W2**.
+C1–C4, H1 + C5, H2 + C6 and C8–C10 have merged. The remaining order is
+**C11–C15, H3, C17, C18, C19, W1, W2**.
 
 Checked on 2026-12-11 by adding the files of each PR to main @ `322d384ad4` in
 this order: every new `.cpp` file compiles, every new header compiles on its
 own, with no `-Wall -Wextra` warnings, and the undefined symbols after each PR
 are those of the table above, and none after C19. `mam.cpp` was compiled only
-as a whole, so the cuts of C11–C15 are not checked. C10 was built on main @
-`d3f784a339` on 2026-12-22. The two halves of
+as a whole, so the cuts of C12–C15 are not checked. C11 was built on main @
+`ba2ef6042a` on 2026-12-22. The two halves of
 `smt_context.cpp` (C17, C18) were compiled separately.
 
 ## The core: C1–C19
@@ -252,9 +255,9 @@ C16 (now H2) and C20 (now in C19 and W1) are gone.
 | H2 + C6 (merged, #13363) | `mam.h`, `quantifier_manager.h`, `smt_context.h`, `prop_core.cpp` and two replacement stubs | +1478/−7 | mam.h, smt_quantifier.h, smt_context.h, smt_internalizer.cpp, smt_context.cpp (Boolean parts) |
 | C8 (merged, #13367) | `egraph.cpp`, updates to `egraph.h` and three stubs | +714/−4 | smt_context.cpp (E-graph part) |
 | C9 (merged, #13380) | `checker.cpp`, `qi_queue.cpp`, updates to three headers, CMake entries and two stubs | +450/−31 | smt_checker.cpp, qi_queue.cpp |
-| **C10 (next)** | `mam.cpp` lines 1–729 without `isGroundPat` and `mkPatENode`: tagged pointers, label hashing, instructions, `CodeTree`, `CodeTreeManager`; CMake entry | +709 | mam.cpp |
-| C11 | `isGroundPat` and `mkPatENode`, with stubs for `SmtContext::internalize` and `QuantifierManager::getGeneration`; `Compiler`, part 1 (see below) | 570 | mam.cpp |
-| C12 | `mam.cpp` `Compiler`, part 2 | 550 | mam.cpp |
+| C10 (merged, #13438) | `mam.cpp` lines 1–729 without `isGroundPat` and `mkPatENode`: tagged pointers, label hashing, instructions, `CodeTree`, `CodeTreeManager`; CMake entry | +709 | mam.cpp |
+| **C11 (next)** | `isGroundPat` and `mkPatENode`, with stubs for `SmtContext::internalize` and `QuantifierManager::getGeneration`; `Compiler`, part 1: `mkTree` and `linearise*`, which compile into a new tree | +646/−2 | mam.cpp |
+| C12 | `Compiler`, part 2: `insert`, the compatibility checks, `findBestChild`, `setNext` and their members, which compile into an existing tree | 520 | mam.cpp |
 | C13 | `mam.cpp` `Interpreter` (lines 1828–2558) | 730 | mam.cpp |
 | C14 | `mam.cpp` `CodeTreeMap`, path trees, `MamImpl` part 1 (lines 2559–~3215) | 660 | mam.cpp |
 | C15 | `mam.cpp` `MamImpl` part 2 and the `Mam` facade; `quantifier_manager.cpp` | 590 | mam.cpp, smt_quantifier.cpp |
@@ -267,14 +270,12 @@ Notes on the splits:
 - **C17/C18** swapped contents: the search half comes first in the file, so
   C18 only appends to it. C17 also resolves all but one of the stubs that C15
   leaves (`internalize`).
-- **C11/C12, `Compiler`**: one 1.1k-line class in an anonymous namespace,
-  with its methods defined in the class body. To split it, move the
-  methods out of the class body (pure code motion, done on the branch).
-  Then define the leaf helpers (instruction emission, register allocation,
-  filters) in C11, and the entry points (`compile`, the multi-pattern
-  handling) in C12. Methods declared in C11 but not called are fine.
-  If that turns out unnatural, land `Compiler` as one ~1.1k-line exception
-  rather than distort it.
+- **C11/C12, `Compiler`**: one class in an anonymous namespace, with its
+  methods defined in the class body. No code motion was needed: C11 has the
+  methods that compile into a new tree, and C12 adds to the class those that
+  compile into an existing one, the members only they use (`d_isTmpTree`,
+  `d_toReset`, `d_compatible`, `d_incompatible`) and the rest of the class
+  comment.
 - **`mam.cpp` stays one file**, appended to across C10–C15 (apart from the
   includes and the two helpers that C11 adds near the top), since its
   classes are internal (anonymous namespace) and defined in dependency order.
@@ -285,15 +286,20 @@ Notes on the splits:
   of CI's wasm job (emsdk 6.0.8) also has `-Wunused-template`, which failed
   C10 at first. So check C11–C14 with that Clang before sending them. C10
   has `[[maybe_unused]]` on `TaggedPtr::tag` and `TaggedPtr::untag`, which
-  the branch does not: remove the first in C11 and the second in C13, where
-  they are first used.
+  the branch does not. C11 removes the first; remove the second in C13,
+  where it is first used.
 - **C9** landed with a threshold of 100 in `QiQueue::setup`. The branch
   still reads `--eager-e-matching-threshold` there, while the decision to
   expose it upstream is open. Keep that difference when merging main.
-- **Patterns without arguments** fail `numArgs >= 1` in `CodeTreeManager`
-  (see Testing). The assertions, in C10, are right: the callers must not
-  pass such patterns. Fix it on the branch before C11 (`Compiler`) and C14
-  (`CodeTreeMap`) are cut.
+- **Patterns that are variables** failed `numArgs >= 1` in
+  `CodeTreeManager`. Z3 rejects them when parsing. `MamImpl::addPattern`
+  (C14/C15) now ignores a multi-pattern that has one, and C11 documents that
+  `Compiler` does not accept them.
+- **Ground first patterns**: `matchNewPatterns` (C15) always uses the first
+  pattern of a multi-pattern as the head, as in Z3. For a pattern such as
+  `(a (P x))`, where `a` is a constant, no enode is found for the head, so the
+  instances for the existing terms are missed; `((P x) a)` works. Use the
+  first non-ground pattern instead, before C15 is cut.
 - Estimates for remaining PRs exclude any new unit tests.
 
 ## W1: `--eager-e-matching`, wired in (~550 lines)
@@ -383,11 +389,11 @@ PR, with the numbers.
       so it is included in what to measure.
 - [ ] Debug build: `ctest -L regress0` through `regress2`. Also rerun every
       quantified regression with `--eager-e-matching` added.
-- [ ] Re-check the assertion failures previously known in the port:
-      mam `CodeTreeManager` `mkInit`/`mkGetCgr`/`mkIsCgr` on
-      `regress0/quantifiers/{ufnia-fv-delta,issue1805}` (both still fail on
-      2026-12-22, the only failures of regress0/quantifiers with
-      `--eager-e-matching` added, at 15s per file); `SkolemDefManager` on
+- [x] The assertion failures in `CodeTreeManager` on
+      `regress0/quantifiers/{ufnia-fv-delta,issue1805}` are fixed (patterns
+      that are variables; `eager/ematch-variable-pattern.smt2`).
+- [ ] Re-check the other failures previously known in the port:
+      `SkolemDefManager` on
       `regress1/quantifiers/choice-unk-ho-no-deadlock`; files that run past
       `--rlimit` without spending resources (Verus `slow/cs56`).
 - [ ] Production: the 388-file Verus set against plain cvc5 and Z3 (solved
