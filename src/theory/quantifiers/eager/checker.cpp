@@ -18,8 +18,8 @@
 
 #include <vector>
 
-#include "theory/quantifiers/eager/enode.h"
 #include "theory/quantifiers/eager/egraph.h"
+#include "theory/quantifiers/eager/enode.h"
 #include "theory/quantifiers/eager/prop_core.h"
 #include "theory/quantifiers/eager/quantifier_normalizer.h"
 
@@ -33,10 +33,7 @@ constexpr size_t s_maxDepth = 600;
 }  // namespace
 
 Checker::Checker(EGraph& egraph, PropCore& prop)
-    : d_egraph(egraph),
-      d_prop(prop),
-      d_numBindings(0),
-      d_bindings(nullptr)
+    : d_egraph(egraph), d_prop(prop), d_numBindings(0), d_bindings(nullptr)
 {
 }
 
@@ -71,8 +68,7 @@ bool Checker::checkCore(TNode n, size_t depth, bool isTrue)
     return false;
   }
   Assert(n.getType().isBoolean());
-  if (d_prop.bInternalized(n)
-      && d_prop.isRelevant(n))
+  if (d_prop.bInternalized(n) && d_prop.isRelevant(n))
   {
     SatValue val = d_prop.getAssignment(n);
     return val != SAT_VALUE_UNKNOWN && isTrue == (val == SAT_VALUE_TRUE);
@@ -135,8 +131,7 @@ bool Checker::checkCore(TNode n, size_t depth, bool isTrue)
                  && check(n[1], depth + 1, false));
     case Kind::ITE:
     {
-      if (d_prop.litInternalized(n[0])
-          && d_prop.isRelevant(n[0]))
+      if (d_prop.litInternalized(n[0]) && d_prop.isRelevant(n[0]))
       {
         switch (d_prop.getAssignment(n[0]))
         {
@@ -150,8 +145,7 @@ bool Checker::checkCore(TNode n, size_t depth, bool isTrue)
     default: break;
   }
   ENode* e = getENodeEqTo(n);
-  if (e != nullptr && e->isBool()
-      && d_prop.isRelevant(e->getExpr()))
+  if (e != nullptr && e->isBool() && d_prop.isRelevant(e->getExpr()))
   {
     SatValue val = d_prop.getAssignment(e->getExpr());
     return val != SAT_VALUE_UNKNOWN && isTrue == (val == SAT_VALUE_TRUE);

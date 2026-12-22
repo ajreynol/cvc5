@@ -607,8 +607,6 @@ void SmtContext::retrySkolemizations()
   }
 }
 
-void SmtContext::initSearch() { d_qmanager.initSearch(); }
-
 bool SmtContext::finalCheck()
 {
   d_stats.d_numFinalChecks++;
@@ -1304,7 +1302,6 @@ void SmtContext::setupSearch()
   // the host set the scope level to that of cvc5's user scopes
   d_baseLevel = getScopeLevel();
   internalizeAssertions();
-  initSearch();
   d_resourceOut = false;
   d_searching = true;
 }

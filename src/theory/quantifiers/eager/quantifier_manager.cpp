@@ -90,8 +90,6 @@ bool QuantifierManager::addInstance(TNode q,
   return f != nullptr;
 }
 
-void QuantifierManager::initSearch() { d_queue.initSearch(); }
-
 void QuantifierManager::notifyAssigned(TNode q)
 {
   d_active = true;
@@ -139,11 +137,7 @@ void QuantifierManager::propagate()
   d_queue.instantiate();
 }
 
-void QuantifierManager::notifyPop()
-{
-  d_mam->notifyPop();
-  d_queue.notifyPop();
-}
+void QuantifierManager::notifyPop() { d_mam->notifyPop(); }
 
 }  // namespace theory::quantifiers::eager
 }  // namespace cvc5::internal
