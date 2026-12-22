@@ -280,9 +280,13 @@ Notes on the splits:
   classes are internal (anonymous namespace) and defined in dependency order.
   Splitting it into `mam_*.cpp` files would need an internal header. That is
   a reasonable upstream request; decide it with the reviewers on C10.
-- **Anonymous-namespace code unused until C15** may trigger `-Wunused-*`
-  warnings, which fail CI builds that use `-Werror`. C10 has none with GCC
-  15 `-Wall -Wextra`; Clang was not checked. Check the C10–C14 CI logs. If needed, open with `[[maybe_unused]]` and remove it in C15.
+- **Anonymous-namespace code unused until C15** triggers `-Wunused-*`
+  warnings, and CI uses `-Werror`. GCC does not show all of them: the Clang
+  of CI's wasm job (emsdk 6.0.8) also has `-Wunused-template`, which failed
+  C10 at first. So check C11–C14 with that Clang before sending them. C10
+  has `[[maybe_unused]]` on `TaggedPtr::tag` and `TaggedPtr::untag`, which
+  the branch does not: remove the first in C11 and the second in C13, where
+  they are first used.
 - **C9** landed with a threshold of 100 in `QiQueue::setup`. The branch
   still reads `--eager-e-matching-threshold` there, while the decision to
   expose it upstream is open. Keep that difference when merging main.
