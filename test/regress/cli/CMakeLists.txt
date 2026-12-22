@@ -2081,6 +2081,7 @@ set(regress_0_tests
   regress0/quantifiers/eager/ematch-nested-pattern.smt2
   regress0/quantifiers/eager/ematch-nested-quantifier-levels.smt2
   regress0/quantifiers/eager/ematch-repeated-var.smt2
+  regress0/quantifiers/eager/ematch-unbound-var-pattern.smt2
   regress0/quantifiers/eager/ematch-variable-pattern.smt2
   regress0/quantifiers/eager/get-qe.smt2
   regress0/quantifiers/eager/hosted-quant.smt2
