@@ -737,6 +737,7 @@ class CodeTreeManager
 class Compiler
 {
  public:
+  /** Compile patterns to trees made with ctMg, and labels hashed with h. */
   Compiler(SmtContext& ctx,
            QuantifierManager& qm,
            CodeTreeManager& ctMg,
@@ -753,7 +754,8 @@ class Compiler
 
   /**
    * Create a code tree for qa using the multi-pattern mp, with mp's
-   * firstIdx-th pattern as the head, i.e. the one processed first.
+   * firstIdx-th pattern as the head, i.e. the one processed first. The head
+   * must have arguments, and no pattern of mp may be a variable.
    */
   CodeTree* mkTree(TNode qa, TNode mp, size_t firstIdx, bool filterCandidates)
   {
@@ -804,13 +806,18 @@ class Compiler
   }
 
  private:
+  /** Which filter was generated for a register that is still to be bound. */
   enum CheckMark
   {
+    /** None. */
     NOT_CHECKED,
+    /** A filter on a set of labels, shared with other patterns. */
     CHECK_SET,
+    /** A filter on the label of the register only. */
     CHECK_SINGLETON
   };
 
+  /** Store the pattern subterm p in the register reg. */
   void setRegister(uint32_t reg, TNode p)
   {
     if (reg >= d_registers.size())
@@ -820,16 +827,19 @@ class Compiler
     d_registers[reg] = Node(p);
   }
 
+  /** The pattern subterm in the register reg, or null if it has none. */
   TNode getRegister(uint32_t reg) const
   {
     return reg < d_registers.size() ? TNode(d_registers[reg]) : TNode::null();
   }
 
+  /** The mark of the register reg. */
   CheckMark getCheckMark(uint32_t reg) const
   {
     return reg < d_mark.size() ? d_mark[reg] : NOT_CHECKED;
   }
 
+  /** Set the mark of the register reg to cm. */
   void setCheckMark(uint32_t reg, CheckMark cm)
   {
     if (reg >= d_mark.size())
@@ -839,6 +849,11 @@ class Compiler
     d_mark[reg] = cm;
   }
 
+  /**
+   * Start compiling the multi-pattern mp of qa into t, with mp[firstIdx] as
+   * the head: its arguments are in registers 1, 2, ..., as INIT leaves them,
+   * and no variable is bound.
+   */
   void init(CodeTree* t, TNode qa, TNode mp, size_t firstIdx)
   {
     d_tree = t;
@@ -887,6 +902,7 @@ class Compiler
     return true;
   }
 
+  /** Add the size and number of unbound variables of n to the arguments. */
   void getStatsCore(TNode n, uint32_t& sz, uint32_t& numUnboundVars)
   {
     sz++;
@@ -1057,6 +1073,10 @@ class Compiler
     d_todo.swap(d_aux);
   }
 
+  /**
+   * The number of occurrences of bound variables in n. Sets hasUnboundVars if
+   * n has an unbound one, and leaves it unchanged otherwise.
+   */
   uint32_t getNumBoundVarsCore(TNode n, bool& hasUnboundVars)
   {
     uint32_t r = 0;
@@ -1085,6 +1105,7 @@ class Compiler
     return r;
   }
 
+  /** As above, but hasUnboundVars is also set to false if n has none. */
   uint32_t getNumBoundVars(TNode n, bool& hasUnboundVars)
   {
     hasUnboundVars = false;
@@ -1280,7 +1301,12 @@ class Compiler
     }
   }
 
-  /** Produce the instructions for the registers in d_todo. */
+  /**
+   * Produce the instructions for the registers in d_todo and the patterns
+   * other than firstIdx, and append them to head, which is the last of its
+   * sequence. If the multi-pattern does not have every variable of the
+   * quantifier, nothing is appended.
+   */
   void linearise(Instr* head, size_t firstIdx)
   {
     d_seq.clear();
@@ -1800,28 +1826,41 @@ class Compiler
     return std::find(d_todo.begin(), d_todo.end(), reg) != d_todo.end();
   }
 
+  /** The core, which internalizes the ground subterms of the patterns. */
   SmtContext& d_context;
+  /** Gives the generations of the quantifiers. */
   QuantifierManager& d_qm;
+  /** Makes the trees and their instructions. */
   CodeTreeManager& d_ctManager;
+  /** Hashes the labels of the patterns, for the filters. */
   LabelHasher& d_lblHasher;
+  /** The pattern subterm in each register, or null. */
   std::vector<Node> d_registers;
   /** the registers that still have patterns to process */
   std::vector<uint32_t> d_todo;
+  /** The next d_todo, while lineariseCore processes the current one. */
   std::vector<uint32_t> d_aux;
   /** -1 if the variable is unbound, otherwise the register holding it */
   std::vector<int32_t> d_vars;
+  /** The quantifier whose pattern is compiled. */
   Node d_qa;
+  /** The multi-pattern that is compiled. */
   Node d_mp;
+  /** The tree it is compiled into. */
   CodeTree* d_tree;
+  /** The number of branching instructions of d_tree, for its d_numChoices. */
   uint32_t d_numChoices;
   bool d_isTmpTree;
+  /** Which patterns of d_mp were compiled already. */
   std::vector<bool> d_mpAlreadyProcessed;
+  /** The register of each non-ground application compiled so far. */
   std::unordered_map<Node, uint32_t> d_matchedExprs;
-
+  /** The mark of each register. */
   std::vector<CheckMark> d_mark;
   std::vector<uint32_t> d_toReset;
   std::vector<Instr*> d_compatible;
   std::vector<Instr*> d_incompatible;
+  /** The instructions produced by linearise, in order. */
   std::vector<Instr*> d_seq;
 };
 
@@ -2811,9 +2850,11 @@ class MamImpl
     }
     for (const Node& arg : mp)
     {
-      if (expr::hasClosure(arg))
+      if (isVar(arg) || expr::hasClosure(arg))
       {
-        // patterns with quantifiers are not handled
+        // Patterns with quantifiers are not handled. A variable is not a
+        // valid pattern: there is no symbol to index it by. Z3 rejects
+        // those when parsing.
         return;
       }
     }
