@@ -199,7 +199,8 @@ SatLiteral CnfStream::newLiteral(TNode node,
   }
 
   // If it's a theory literal, need to store it for back queries
-  if (isTheoryAtom || d_flitPolicy == FormulaLitPolicy::TRACK)
+  if (isTheoryAtom || d_flitPolicy == FormulaLitPolicy::TRACK
+      || d_flitPolicy == FormulaLitPolicy::TRACK_AND_NOTIFY_VAR)
   {
     d_literalToNodeMap.insert_safe(lit, node);
     d_literalToNodeMap.insert_safe(~lit, node.notNode());
@@ -268,6 +269,12 @@ SatLiteral CnfStream::convertAtom(TNode node)
   if (isInternalBoolVar)
   {
     d_booleanVariables.push_back(node);
+    // if TRACK_AND_NOTIFY_VAR, we are notified when Boolean variables are
+    // asserted. Thus, they are marked as theory literals.
+    if (d_flitPolicy == FormulaLitPolicy::TRACK_AND_NOTIFY_VAR)
+    {
+      theoryLiteral = true;
+    }
   }
   else
   {
