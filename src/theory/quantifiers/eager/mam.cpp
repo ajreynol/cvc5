@@ -772,10 +772,6 @@ class Compiler
    */
   CodeTree* mkTree(TNode qa, TNode mp, size_t firstIdx, bool filterCandidates)
   {
-    for (const Node& pat : mp)
-    {
-      Assert(!expr::hasClosure(pat)) << "binder in the pattern " << pat;
-    }
     TNode p = mp[firstIdx];
     uint16_t numArgs = static_cast<uint16_t>(p.getNumChildren());
     CodeTree* r = d_ctManager.mkCodeTree(getDecl(p), numArgs, filterCandidates);
@@ -786,8 +782,10 @@ class Compiler
   }
 
   /**
-   * Insert a pattern into an existing code tree. If isTmpTree is false the
-   * updates are recorded on the trail.
+   * Insert a pattern into tree, which was made by mkTree for a pattern with the
+   * same symbol. The other arguments are as for mkTree, and the caller must
+   * ensure the same about them. If isTmpTree is false, the changes to the tree
+   * are undone when the scope is popped.
    */
   void insert(
       CodeTree* tree, TNode qa, TNode mp, size_t firstIdx, bool isTmpTree)
@@ -873,6 +871,10 @@ class Compiler
    */
   void init(CodeTree* t, TNode qa, TNode mp, size_t firstIdx)
   {
+    for (const Node& pat : mp)
+    {
+      Assert(!expr::hasClosure(pat)) << "binder in the pattern " << pat;
+    }
     d_tree = t;
     d_qa = qa;
     d_mp = mp;
@@ -1373,6 +1375,10 @@ class Compiler
     }
   }
 
+  /**
+   * Set the next instruction of instr, which is in d_tree. The change is
+   * recorded on the trail unless the tree is a temporary one.
+   */
   void setNext(Instr* instr, Instr* newNext)
   {
     if (d_isTmpTree)
@@ -1394,6 +1400,10 @@ class Compiler
   /** A sequence this short with no branching counts as "too simple". */
   static constexpr size_t s_simpleSeqThreshold = 4;
 
+  /**
+   * The branch most compatible with the registers, among firstChild and its
+   * alternatives, or null if none is compatible or the search is given up.
+   */
   Choose* findBestChild(Choose* firstChild)
   {
     size_t numTooSimple = 0;
@@ -1423,6 +1433,11 @@ class Compiler
     return bestChild;
   }
 
+  /**
+   * An instruction is compatible if the pattern being inserted needs it too, so
+   * that the pattern can share it. A BIND is if its input register holds a
+   * non-ground application of its symbol.
+   */
   bool isCompatible(Bind* instr) const
   {
     TNode n = getRegister(instr->d_ireg);
@@ -1434,12 +1449,17 @@ class Compiler
            && n.getNumChildren() == instr->d_numArgs;
   }
 
+  /** A COMPARE is compatible if its registers hold the same subterm. */
   bool isCompatible(Compare* instr) const
   {
     TNode r1 = getRegister(instr->d_reg1);
     return !r1.isNull() && r1 == getRegister(instr->d_reg2);
   }
 
+  /**
+   * A CHECK is compatible if its register holds a ground term that is equal to
+   * its enode.
+   */
   bool isCompatible(Check* instr) const
   {
     TNode r = getRegister(instr->d_reg);
@@ -1471,7 +1491,7 @@ class Compiler
       }
       return e->getLblHash();
     }
-    return const_cast<Compiler*>(this)->d_lblHasher(getDecl(p));
+    return d_lblHasher(getDecl(p));
   }
 
   /**
@@ -1496,7 +1516,10 @@ class Compiler
            && getPatLblHash(reg) == instr->d_enode->getLblHash();
   }
 
-  /** FILTER is for non-ground terms; CFILTER is the one for ground terms. */
+  /**
+   * A FILTER is compatible if its register holds a non-ground application whose
+   * label hash it has. Ground terms are for CFILTER.
+   */
   bool isCompatible(Filter* instr) const
   {
     uint32_t reg = instr->d_reg;
@@ -1508,6 +1531,7 @@ class Compiler
     return false;
   }
 
+  /** As above, for a CFILTER, whose register must hold a ground term. */
   bool isCfilterCompatible(Filter* instr) const
   {
     uint32_t reg = instr->d_reg;
@@ -1520,6 +1544,11 @@ class Compiler
     return false;
   }
 
+  /**
+   * A FILTER is semi compatible if it is for a register that holds a non-ground
+   * application and was not filtered yet. It becomes compatible by adding the
+   * label hash of the application.
+   */
   bool isSemiCompatible(Filter* instr) const
   {
     uint32_t reg = instr->d_reg;
@@ -1611,6 +1640,11 @@ class Compiler
     return weight;
   }
 
+  /**
+   * Insert the pattern in the registers of d_todo, and the patterns other than
+   * firstMpIdx, into the sequence after head. The instructions compatible with
+   * the pattern are shared, and the sequence branches for the rest.
+   */
   void insert(Instr* head, size_t firstMpIdx)
   {
     for (;;)
@@ -1708,6 +1742,7 @@ class Compiler
             if (isCfilterCompatible(static_cast<Filter*>(curr)))
             {
               uint32_t reg = static_cast<Filter*>(curr)->d_reg;
+              Assert(static_cast<Filter*>(curr)->d_lblSet.size() == 1);
               setCheckMark(reg, CHECK_SINGLETON);
               d_compatible.push_back(curr);
             }
@@ -1722,6 +1757,7 @@ class Compiler
             if (isCompatible(flt))
             {
               uint32_t reg = flt->d_reg;
+              Assert(todoContains(reg));
               if (flt->d_lblSet.size() == 1)
               {
                 setCheckMark(reg, CHECK_SINGLETON);
@@ -1735,6 +1771,7 @@ class Compiler
             else if (isSemiCompatible(flt))
             {
               uint32_t reg = flt->d_reg;
+              Assert(todoContains(reg));
               uint32_t h = getPatLblHash(reg);
               setCheckMark(reg, CHECK_SET);
               const ApproxSet& s = flt->d_lblSet;
@@ -1770,6 +1807,9 @@ class Compiler
         // the sequence starting at head is fully compatible
         if (curr == nullptr)
         {
+          // A sequence ends with a YIELD, which is never compatible, or with a
+          // CHOOSE.
+          DebugUnhandled() << "incomplete code tree for " << d_mp;
           return;
         }
         Assert(curr->d_opcode == CHOOSE);
@@ -1832,7 +1872,7 @@ class Compiler
     }
   }
 
-  /** Note Z3's unsigned_vector::erase is a no-op when the element is absent */
+  /** Remove reg from d_todo, if it is there. */
   void eraseTodo(uint32_t reg)
   {
     auto it = std::find(d_todo.begin(), d_todo.end(), reg);
@@ -1842,6 +1882,7 @@ class Compiler
     }
   }
 
+  /** True if reg is in d_todo. */
   bool todoContains(uint32_t reg) const
   {
     return std::find(d_todo.begin(), d_todo.end(), reg) != d_todo.end();
@@ -1871,6 +1912,7 @@ class Compiler
   CodeTree* d_tree;
   /** The number of branching instructions of d_tree, for its d_numChoices. */
   uint32_t d_numChoices;
+  /** True if d_tree is temporary, so that changes to it need no trail. */
   bool d_isTmpTree;
   /** Which patterns of d_mp were compiled already. */
   std::vector<bool> d_mpAlreadyProcessed;
@@ -1878,8 +1920,11 @@ class Compiler
   std::unordered_map<Node, uint32_t> d_matchedExprs;
   /** The mark of each register. */
   std::vector<CheckMark> d_mark;
+  /** The registers that getCompatibilityMeasure has to reset. */
   std::vector<uint32_t> d_toReset;
+  /** The instructions of the current sequence that insert shares, in order. */
   std::vector<Instr*> d_compatible;
+  /** Those that it does not share, in order. */
   std::vector<Instr*> d_incompatible;
   /** The instructions produced by linearise, in order. */
   std::vector<Instr*> d_seq;
