@@ -439,11 +439,18 @@ PR, with the numbers.
       interruption. The regressions do not reach `IS_CGR`, nor the joints of
       `CONTINUE` that are ground or nested, so this took 16 hand-written files,
       all of which gave the right answer. Consider adding some of them to W2.
-- [ ] Look at the 2 crashes: `regress0/fmf/fmf-strange-bounds-2`
-      (`CardinalityExtension::checkNormalForm`, only with the option) and
-      `regress1/quantifiers/issue9477-mbqi-ran` (`WITNESS` in
-      `RemoveTermFormulas`, also without the option, so not from this work).
-      Of the 10 timeouts, 7 are solved in under 4s without the option.
+- [ ] The 2 crashes are bugs in main, not in the eager module, and open PRs
+      fix them. Merging both PRs into the branch (2026-12-23) stops both
+      crashes. Rerun these files once the PRs land.
+  - `regress1/quantifiers/issue9477-mbqi-ran`: #13420, fixed by #13433. MBQI
+    instantiates with a real algebraic number, which becomes a `WITNESS`. It
+    also fails without the option, and in production builds. It is a disabled
+    regression, which #13433 changes; it then answers sat.
+  - `regress0/fmf/fmf-strange-bounds-2`: fixed by #13424
+    (`CardinalityExtension::checkNormalForm`). It also fails in main with
+    `--no-cbqi`, which `--eager-e-matching` implies. With the fix it times out
+    (40s) with either option, while plain cvc5 answers unsat at once.
+- [ ] Of the 10 timeouts, 7 are solved in under 4s without the option.
 - [ ] Compare solved count and time on the 388-file Verus set against D1. C9
       changed what happens to pending matches after a cancellation or a pop,
       so it is included in what to measure.
