@@ -5,14 +5,14 @@ The integration branch `eagerInst-z3-3` includes it via `03e102bce2`.
 The estimates below compare the branch with that base. Aim for
 **at most ~800 changed lines per PR**, counting comments.
 
-**C14 is next.** Use `eager-c14-mam-path-index` against `cvc5:main`
-(+838/−2, based on `53f8913088`). It adds the `CodeTreeMap`, the path trees and
-the part of `MamImpl` that adds a pattern to them. It has no stubs. C15 adds
-the rest of `MamImpl`, which uses the index, and `quantifier_manager.cpp`.
+**C14 is open** as #13452, from `eager-c14-mam-path-index` (+826, based on
+`53f8913088`). It adds the `CodeTreeMap`, the path trees and `PatternIndex`,
+which adds a pattern to them. It has no stubs. C15 adds `MamImpl`, which uses
+the index, and `quantifier_manager.cpp`.
 
 | Area | Lines |
 |---|---|
-| The core, `src/theory/quantifiers/eager/` (7 files + README) | +4,027 including the README, −55 of which 53 for `pending.cpp` |
+| The core, `src/theory/quantifiers/eager/` (7 files + README) | +4,104 including the README, −55 of which 53 for `pending.cpp` |
 | Options, `set_defaults`, prop engine policy, module creation, CMake, the `notifyMasterMerge` hook and `getSkolemizationLemma` | +166, −18 |
 | Regressions, `regress0/quantifiers/eager/` (39 files + CMake) | +650 |
 
@@ -121,7 +121,7 @@ implementations land later. The solver creates no module until W1.
     no binders and bind every variable of the quantified formula, which is
     normalized at depth 0;
   - on the branch, a pattern that does not bind every variable failed the
-    new assertion. `MamImpl::addPattern` now ignores those
+    new assertion. `PatternIndex::addPattern` now ignores those
     (`canCompile`, `eager/ematch-unbound-var-pattern.smt2`).
 - [x] C12 landed in #13447 (`2195810dcc`, 2026-12-23), +791/−8, of which 224
       are unit tests. Changed in review, brought to the branch by the merge of
@@ -133,7 +133,7 @@ implementations land later. The solver creates no module until W1.
     not of a match;
   - new unit tests, `test/unit/theory/theory_quantifiers_eager_mam_white.cpp`,
     which include `mam.cpp` and run the code trees of the compiler on all
-    arguments. They need a change in C14 (see "Notes on the splits").
+    arguments. They need a change in C15 (see "Notes on the splits").
 - [x] C13 landed in #13450 (`53f8913088`, 2026-12-23), +868/−6, of which 70
       are unit tests, with one more stub, `QuantifierManager::addInstance`.
       Changed in review, brought to the branch by the merge of main
@@ -292,8 +292,8 @@ C16 (now H2) and C20 (now in C19 and W1) are gone.
 | C11 (merged, #13441) | `isGroundPat` and `mkPatENode`, with stubs for `SmtContext::internalize` and `QuantifierManager::getGeneration`; `Compiler`, part 1: `mkTree` and `linearise*`, which compile into a new tree | +646/−2 | mam.cpp |
 | C12 (merged, #13447) | `Compiler`, part 2: `insert`, the compatibility checks, `findBestChild`, `setNext` and their members, which compile into an existing tree; unit tests | +791/−8 | mam.cpp |
 | C13 (merged, #13450) | `Interpreter`, with a stub for `QuantifierManager::addInstance`; unit tests | +868/−6 | mam.cpp |
-| **C14 (next)** | `CodeTreeMap`, path trees, `MamImpl` part 1: `addPattern` and what it calls, which build the inverted path index; unit test | +838/−2 | mam.cpp |
-| C15 | `MamImpl` part 2: candidates, merges and matching, which use the index; the `Mam` facade; `quantifier_manager.cpp`; unit tests rewritten to use `Mam` | 590 + tests | mam.cpp, smt_quantifier.cpp |
+| **C14 (open, #13452)** | `CodeTreeMap`, path trees, `PatternIndex`: `addPattern` and what it calls, which build the inverted path index; unit test | +826 | mam.cpp |
+| C15 | The lookups of `PatternIndex`; `MamImpl`: candidates, merges and matching, which use the index; the `Mam` facade; `quantifier_manager.cpp`; unit tests rewritten to use `Mam` | 660 + tests | mam.cpp, smt_quantifier.cpp |
 | H3 | `fact_feed.h`, `eager_e_matching.h`; the `notifyMasterMerge` hook (see above) | 430 | (original cvc5) |
 | C17 | `smt_context.cpp`: construction, search, propagation, scopes (lines 1–618) | 620 | smt_context.cpp |
 | C18 | `smt_context.cpp`: internalization (lines 619–1334) | 715 | smt_context.cpp, smt_internalizer.cpp |
@@ -310,13 +310,12 @@ Notes on the splits:
   `d_toReset`, `d_compatible`, `d_incompatible`) and the rest of the class
   comment. C12 also moves the assertion that the patterns have no binders
   from `mkTree` to `init`, so that it covers `insert`.
-- **C14/C15, `MamImpl`**: cut by what the methods call, not by lines, since
-  `addPattern`, `match` and `notifyMerge` come first in the class and call
-  methods from its end. C15 adds to the class `notifyPop` to `notifyMerge`,
-  `addCandidate`, `isPlbl`, `isClbl`, `isEq` to `matchNewPatterns`, and the
-  members only they use (`d_interpreter`, `d_toMatch`, `d_pool`, `d_todo`,
-  `d_r1`, `d_r2`, `d_inCollectParents`). It also adds `isFlatAssociative`,
-  before the class, and the facade, after it.
+- **C14/C15, `PatternIndex`**: Z3's `mam_impl` is split into two classes on the
+  branch. `PatternIndex` has the code trees and the inverted path index, and is
+  in the anonymous namespace. `MamImpl` has one, and does the matching. C14 has
+  the first without its lookups (`notifyRelevant`, `getCodeTreeFor`, `getPp`,
+  `getPc`, `isPlbl`, `isClbl`), which C15 adds. The rest of C15 is appended:
+  `isFlatAssociative`, `MamImpl` and the facade.
 - **`mam.cpp` stays one file**, appended to across C10–C15 (apart from the
   includes and the two helpers that C11 adds near the top), since its
   classes are internal (anonymous namespace) and defined in dependency order.
@@ -327,11 +326,13 @@ Notes on the splits:
   of CI's wasm job (emsdk 6.0.8) also has `-Wunused-template`, which failed
   C10 at first. C13 and C14 pass with that Clang.
 - **`theory_quantifiers_eager_mam_white` includes `mam.cpp`**, since the
-  compiler and the interpreter are local to it. `MamImpl` is not in the
-  anonymous namespace, as `mam.h` declares it, but has members whose types are.
-  GCC gives `-Wsubobject-linkage` for that in the test, and CI builds the unit
-  tests with `-Werror`. So from C14 on, the test ignores the warning. C15 should
-  rewrite the tests to use `Mam`, as their comment asks for, and remove this.
+  compiler, the interpreter and the index are local to it. `MamImpl` is not in
+  the anonymous namespace, as `mam.h` declares it, but has members whose types
+  are. GCC gives `-Wsubobject-linkage` for that in the test, and CI builds the
+  unit tests with `-Werror`. The branch has these warnings now. C14 avoids them,
+  as it has no `MamImpl`. C15 has to rewrite the tests to use `Mam`, as their
+  comment asks for, instead of including `mam.cpp`. Do not ignore the warning
+  with a pragma.
 - **C13, differences from Z3**, all on the branch as well: `INIT` compares the
   number of arguments before narrowing it to 16 bits, so an n-ary application
   with 65538 arguments does not match a pattern with two; registers are
@@ -352,7 +353,7 @@ Notes on the splits:
   still reads `--eager-e-matching-threshold` there, while the decision to
   expose it upstream is open. Keep that difference when merging main.
 - **Patterns that are variables** failed `numArgs >= 1` in
-  `CodeTreeManager`. Z3 rejects them when parsing. `MamImpl::addPattern`
+  `CodeTreeManager`. Z3 rejects them when parsing. `PatternIndex::addPattern`
   (C14) ignores a multi-pattern that has one, or that has a binder or
   does not bind every variable (`canCompile`). `Compiler::mkTree` documents
   these preconditions.
