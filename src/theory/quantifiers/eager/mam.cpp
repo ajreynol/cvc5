@@ -40,6 +40,7 @@
 #include <cstring>
 #include <deque>
 #include <limits>
+#include <map>
 #include <memory>
 #include <ostream>
 #include <unordered_map>
@@ -785,25 +786,19 @@ class Compiler
 
   /**
    * Insert a pattern into tree, which was made by mkTree for a pattern with the
-   * same symbol. The other arguments are as for mkTree, and the caller must
-   * ensure the same about them. If isTmpTree is false, the changes to the tree
-   * are undone when the scope is popped.
+   * same symbol and the same number of arguments. The latter has to be ensured
+   * separately, since applications of n-ary symbols such as + and * differ in
+   * it. The other arguments are as for mkTree, and the caller must ensure the
+   * same about them. If isTmpTree is false, the changes to the tree are undone
+   * when the scope is popped.
    */
   void insert(
       CodeTree* tree, TNode qa, TNode mp, size_t firstIdx, bool isTmpTree)
   {
-    if (tree->expectedNumArgs() != mp[firstIdx].getNumChildren())
-    {
-      // The arity has to be checked because of the n-ary + and * operators:
-      // the E-matching engine was built when every application of a symbol
-      // had the symbol's arity. A pattern with an unexpected arity is
-      // ignored, which is not ideal but avoids a crash.
-      Trace("eager-mam-newpat")
-          << "  ARITY MISMATCH for " << getDecl(mp[firstIdx])
-          << ": tree expects " << tree->expectedNumArgs() << " but pattern has "
-          << mp[firstIdx].getNumChildren() << std::endl;
-      return;
-    }
+    Assert(tree->expectedNumArgs() == mp[firstIdx].getNumChildren())
+        << "tree for " << tree->getRootLbl() << " expects "
+        << tree->expectedNumArgs() << " arguments but the pattern is "
+        << mp[firstIdx];
     d_isTmpTree = isTmpTree;
     if (!isTmpTree)
     {
@@ -2718,9 +2713,13 @@ backtrack:
 // ----------------------------------------------------- func label -> tree
 
 /**
- * A mapping from a function symbol to the code tree of the patterns whose head
- * is an application of it. These trees are run on the applications that become
- * relevant.
+ * A mapping from a function symbol and a number of arguments to the code tree
+ * of the patterns whose head is an application of that symbol to that many
+ * arguments. These trees are run on the applications that become relevant.
+ *
+ * Z3 has one tree for each symbol, and ignores the patterns whose number of
+ * arguments differs from that of the first one. This matters more for cvc5,
+ * where the applications of the associative operators are n-ary.
  */
 class CodeTreeMap
 {
@@ -2736,9 +2735,12 @@ class CodeTreeMap
 
   ~CodeTreeMap()
   {
-    for (CodeTree* t : d_trees)
+    for (const std::vector<CodeTree*>& trees : d_trees)
     {
-      delete t;
+      for (CodeTree* t : trees)
+      {
+        delete t;
+      }
     }
   }
 
@@ -2756,58 +2758,76 @@ class CodeTreeMap
     {
       return;
     }
-    uint32_t lblId = d_egraph.getDeclId(getDecl(p));
-    if (d_trees.size() < lblId + 1)
+    TNode lbl = getDecl(p);
+    CodeTree* t = getCodeTreeFor(lbl, p.getNumChildren());
+    if (t == nullptr)
     {
-      d_trees.resize(lblId + 1, static_cast<CodeTree*>(nullptr));
-    }
-    if (d_trees[lblId] == nullptr)
-    {
-      d_trees[lblId] = d_compiler.mkTree(q, mp, firstIdx, false);
+      uint32_t lblId = d_egraph.getDeclId(lbl);
+      if (d_trees.size() < lblId + 1)
+      {
+        d_trees.resize(lblId + 1);
+      }
+      t = d_compiler.mkTree(q, mp, firstIdx, false);
+      d_trees[lblId].push_back(t);
       d_context.getStats().d_numMamTrees++;
       Trace("eager-mam-order")
-          << "mkTree for " << getDecl(p) << " lvl=" << d_context.getScopeLevel()
+          << "mkTree for " << lbl << " lvl=" << d_context.getScopeLevel()
           << std::endl;
-      Trace("eager-mam-tree") << "tree for " << getDecl(p) << std::endl;
-      Assert(d_trees[lblId]->expectedNumArgs() == p.getNumChildren());
+      Trace("eager-mam-tree") << "tree for " << lbl << std::endl;
+      Assert(t->expectedNumArgs() == p.getNumChildren());
       d_trailStack.push(MkTreeTrail(d_trees, lblId));
     }
     else
     {
       Trace("eager-mam-newpat")
-          << "  insert into existing tree for " << getDecl(p) << std::endl;
-      d_compiler.insert(d_trees[lblId], q, mp, firstIdx, false);
+          << "  insert into existing tree for " << lbl << std::endl;
+      d_compiler.insert(t, q, mp, firstIdx, false);
     }
   }
 
-  /** The code tree for the applications of lbl, or null if it has none. */
-  CodeTree* getCodeTreeFor(TNode lbl) const
+  /**
+   * The code tree for the applications of lbl to numArgs arguments, or null if
+   * there is none.
+   */
+  CodeTree* getCodeTreeFor(TNode lbl, size_t numArgs) const
   {
     uint32_t lblId = d_egraph.getDeclIdOption(lbl);
-    return lblId < d_trees.size() ? d_trees[lblId] : nullptr;
+    if (lblId < d_trees.size())
+    {
+      for (CodeTree* t : d_trees[lblId])
+      {
+        if (t->expectedNumArgs() == numArgs)
+        {
+          return t;
+        }
+      }
+    }
+    return nullptr;
   }
 
  private:
-  /** Delete the tree created for a label when its scope is popped. */
+  /** Delete the last tree created for a label when its scope is popped. */
   class MkTreeTrail : public Trail
   {
    public:
-    /** Delete t[id] when undone. */
-    MkTreeTrail(std::vector<CodeTree*>& t, uint32_t id)
+    /** Delete the last tree of t[id] when undone. */
+    MkTreeTrail(std::vector<std::vector<CodeTree*>>& t, uint32_t id)
         : d_trees(t), d_lblId(id)
     {
     }
 
-    /** Delete the tree, and leave the label without one. */
+    /** Delete the tree, and remove it from those of the label. */
     void undo() override
     {
-      delete d_trees[d_lblId];
-      d_trees[d_lblId] = nullptr;
+      std::vector<CodeTree*>& trees = d_trees[d_lblId];
+      Assert(!trees.empty());
+      delete trees.back();
+      trees.pop_back();
     }
 
    private:
     /** The trees of the map. */
-    std::vector<CodeTree*>& d_trees;
+    std::vector<std::vector<CodeTree*>>& d_trees;
     /** The id of the label. */
     uint32_t d_lblId;
   };
@@ -2818,8 +2838,11 @@ class CodeTreeMap
   EGraph& d_egraph;
   /** Makes the trees. */
   Compiler& d_compiler;
-  /** The tree of each label, by its id, or null if it has none. */
-  std::vector<CodeTree*> d_trees;
+  /**
+   * The trees of each label, by its id, one for each number of arguments. Most
+   * labels have at most one.
+   */
+  std::vector<std::vector<CodeTree*>> d_trees;
   /** Undoes the changes to the map. */
   TrailStack& d_trailStack;
 };
@@ -2845,17 +2868,26 @@ class CodeTreeMap
  *
  * The extra pairs t.2 and s.1 are an extra filter on the parents: only the
  * f-parents whose third argument is equal to t are of interest.
+ *
+ * Each step also has the number of arguments of the application in the pattern,
+ * since only the parents with as many arguments are of interest. This is not in
+ * Z3, and matters for the n-ary symbols, see CodeTreeMap.
  */
 struct Path
 {
-  /** The step from argument argIdx of lbl to that application, then child. */
+  /**
+   * The step from argument argIdx of an application of lbl to numArgs arguments
+   * to that application, then child.
+   */
   Path(TNode lbl,
+       uint16_t numArgs,
        uint16_t argIdx,
        uint16_t groundArgIdx,
        ENode* groundArg,
        size_t patIdx,
        Path* child)
       : d_label(lbl),
+        d_numArgs(numArgs),
         d_argIdx(argIdx),
         d_groundArgIdx(groundArgIdx),
         d_groundArg(groundArg),
@@ -2867,6 +2899,8 @@ struct Path
 
   /** The symbol of the parents to follow. */
   TNode d_label;
+  /** The number of arguments of the parents to follow. */
+  uint16_t d_numArgs;
   /** The argument of the parents to follow them from. */
   uint16_t d_argIdx;
   /** The argument that has to be equal to d_groundArg, if that is not null. */
@@ -2881,7 +2915,8 @@ struct Path
 
 /**
  * Whether p1 and p2, two paths of the same multi-pattern, are the same. Their
- * ground arguments are not compared, as they depend on the rest.
+ * numbers of arguments and ground arguments are not compared, as they depend on
+ * the rest.
  */
 bool isEqual(const Path* p1, const Path* p2)
 {
@@ -2917,6 +2952,7 @@ struct PathTree
   /** The first step of p, without code, siblings and children. */
   PathTree(Path* p, LabelHasher& h)
       : d_label(p->d_label),
+        d_numArgs(p->d_numArgs),
         d_argIdx(p->d_argIdx),
         d_groundArgIdx(p->d_groundArgIdx),
         d_groundArg(p->d_groundArg),
@@ -2930,6 +2966,7 @@ struct PathTree
 
   /** The step, as in Path. */
   TNode d_label;
+  uint16_t d_numArgs;
   uint16_t d_argIdx;
   uint16_t d_groundArgIdx;
   ENode* d_groundArg;
@@ -2957,8 +2994,8 @@ using PathTreePair = std::pair<PathTree*, PathTree*>;
  * The code trees of the patterns, and the index that finds the trees to run and
  * the applications to run them on.
  *
- * A pattern is compiled into the code tree of its head symbol, which is run on
- * the applications that become relevant, and into code trees in the inverted
+ * A pattern is compiled into the code tree for its head, which is run on the
+ * applications that become relevant, and into code trees in the inverted
  * path index, which are run on the applications that may match due to a merge.
  * A merge can give a new match in two ways.
  * - A subterm f(..., t, ...) of the pattern, where t is not a variable, has a
@@ -3066,9 +3103,9 @@ class PatternIndex
   }
 
   /** The code tree for the applications of lbl, or null if it has none. */
-  CodeTree* getCodeTreeFor(TNode lbl) const
+  CodeTree* getCodeTreeFor(TNode lbl, size_t numArgs) const
   {
-    return d_trees.getCodeTreeFor(lbl);
+    return d_trees.getCodeTreeFor(lbl, numArgs);
   }
 
   /** The path trees for the parents with label hashes h1 <= h2. See d_pp. */
@@ -3167,12 +3204,18 @@ class PatternIndex
   }
 
   /**
-   * True if the compiler supports the multi-pattern mp of q, whose patterns
-   * must not be variables and must not have binders.
+   * True if the multi-pattern mp of q, whose patterns must not be variables and
+   * must not have binders, can be compiled and can match.
    * - Every variable of q has to be an argument of an application in mp, as
    *   matching mp does not give an instance otherwise. Z3 rejects such patterns
    *   when parsing. Operators are not traversed, since the compiler only
    *   matches arguments.
+   * - No operator may have a variable of q, which is possible in higher-order
+   *   logic. The label of such an application, for example F for (F x), is not
+   *   the operator of any ground term.
+   * - An equality must be ground, since the E-graph does not collect the
+   *   equalities (see EGraph::enodesOf), so that the index would miss those
+   *   that exist already. A ground equality is matched as a single enode.
    * - The number of arguments of each application and the number of variables
    *   of q have to fit into 16 bits, as the instructions store them. Z3 does
    *   not check this.
@@ -3193,6 +3236,15 @@ class PatternIndex
       if (visited.insert(cur).second)
       {
         if (cur.getNumChildren() > maxArgs)
+        {
+          return false;
+        }
+        if (cur.getKind() == Kind::EQUAL && !isGroundPat(cur))
+        {
+          return false;
+        }
+        if (cur.getMetaKind() == kind::metakind::PARAMETERIZED
+            && expr::hasBoundVar(cur.getOperator()))
         {
           return false;
         }
@@ -3277,7 +3329,8 @@ class PatternIndex
       if (t->d_label == p->d_label)
       {
         foundLabel = true;
-        if (t->d_argIdx == p->d_argIdx && t->d_groundArg == p->d_groundArg
+        if (t->d_numArgs == p->d_numArgs && t->d_argIdx == p->d_argIdx
+            && t->d_groundArg == p->d_groundArg
             && t->d_groundArgIdx == p->d_groundArgIdx)
         {
           // found a compatible node
@@ -3449,8 +3502,14 @@ class PatternIndex
     for (uint16_t i = 0; i < numArgs; ++i)
     {
       TNode child = pat[i];
-      Path* newPath = &d_tmpPaths.emplace_back(
-          plbl, i, static_cast<uint16_t>(groundArgPos), groundArg, patIdx, p);
+      Path* newPath =
+          &d_tmpPaths.emplace_back(plbl,
+                                   numArgs,
+                                   i,
+                                   static_cast<uint16_t>(groundArgPos),
+                                   groundArg,
+                                   patIdx,
+                                   p);
 
       if (isVar(child))
       {
@@ -3563,20 +3622,6 @@ class PatternIndex
   /** The paths from the occurrences of each variable, in updateFilters. */
   std::vector<Paths> d_varPaths;
 };
-
-/**
- * True if applications of this symbol may have a number of arguments other
- * than the symbol's arity, which in cvc5 is the case for the n-ary kinds
- * (+, *, and, ...). Z3 calls this func_decl::is_flat_associative.
- */
-bool isFlatAssociative(ENode* n)
-{
-  // as the congruence keys, this is read from the declaration, which a
-  // temporary enode has too
-  TNode decl = n->getDecl();
-  return decl.getKind() == Kind::BUILTIN
-         && NodeManager::isNAryKind(NodeManager::operatorToKind(decl));
-}
 
 }  // namespace
 
@@ -3734,7 +3779,7 @@ class MamImpl
 
   void addCandidate(ENode* app)
   {
-    CodeTree* t = d_index.getCodeTreeFor(app->getDecl());
+    CodeTree* t = d_index.getCodeTreeFor(app->getDecl(), app->getNumArgs());
     Trace("eager-mam-order")
         << "addCandidate " << app->getExpr() << " tree=" << (t != nullptr)
         << " lvl=" << d_context.getScopeLevel() << std::endl;
@@ -3794,7 +3839,6 @@ class MamImpl
             continue;
           }
           TNode lbl = currParent->getDecl();
-          bool isFlatAssoc = isFlatAssociative(currParent);
           ENode* currParentRoot = currParent->getRoot();
           ENode* currParentCg = currParent->getCg();
           if (filter.mayContain(d_lblHasher(lbl)) && !currParent->isMarked()
@@ -3806,14 +3850,10 @@ class MamImpl
             while (currTree != nullptr)
             {
               // Since cvc5 represents the associative operators (e.g. + and
-              // *) with n-ary applications, the invariant that every
-              // application of f has f's arity does not hold for them, hence
-              // the extra checks.
+              // *) with n-ary applications, the applications of a symbol may
+              // differ in their number of arguments.
               if (currTree->d_label == lbl
-                  && (!isFlatAssoc
-                      || (currTree->d_argIdx < currParent->getNumArgs()
-                          && currTree->d_groundArgIdx
-                                 < currParent->getNumArgs())))
+                  && currTree->d_numArgs == currParent->getNumArgs())
               {
                 ENode* currParentChild =
                     currParent->getArg(currTree->d_argIdx)->getRoot();
@@ -3940,9 +3980,10 @@ class MamImpl
   {
     Trace("eager-mam-newpat") << "matchNewPatterns: " << d_newPatterns.size()
                               << " new patterns" << std::endl;
-    // a temporary tree per label, in the order they are made
+    // a temporary tree per label and number of arguments, in the order they
+    // are made
     std::vector<std::pair<TNode, CodeTree*>> tmpTrees;
-    std::unordered_map<uint32_t, CodeTree*> lblToTree;
+    std::map<std::pair<uint32_t, size_t>, CodeTree*> lblToTree;
     for (const std::pair<Node, Node>& kv : d_newPatterns)
     {
       if (d_context.getCancelFlag())
@@ -3955,13 +3996,13 @@ class MamImpl
       TNode lbl = getDecl(p);
       if (d_egraph.getNumENodesOf(lbl) > 0)
       {
-        uint32_t lblId = d_egraph.getDeclId(lbl);
-        std::unordered_map<uint32_t, CodeTree*>::iterator it =
-            lblToTree.find(lblId);
+        std::pair<uint32_t, size_t> key(d_egraph.getDeclId(lbl),
+                                        p.getNumChildren());
+        auto it = lblToTree.find(key);
         if (it == lblToTree.end())
         {
           CodeTree* tmpTree = d_compiler.mkTree(q, mp, 0, false);
-          lblToTree[lblId] = tmpTree;
+          lblToTree[key] = tmpTree;
           tmpTrees.emplace_back(lbl, tmpTree);
         }
         else
