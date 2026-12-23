@@ -1,21 +1,22 @@
 # PR plan: `--eager-e-matching` to cvc5 main
 
-As of 2026-12-22, C11 has landed in main (`a61111c7c0`, #13441).
-The integration branch `eagerInst-z3-3` includes it via `1fb5a1ba20`.
+As of 2026-12-23, C12 has landed in main (`2195810dcc`, #13447).
+The integration branch `eagerInst-z3-3` includes it via `9566fb477f`.
 The estimates below compare the branch with that base. Aim for
 **at most ~800 changed lines per PR**, counting comments.
 
-**C12 is next.** Use `eager-c12-mam-insert` against `cvc5:main`
-(+571/−8, based on `b86f0e920d`). It adds the rest of `Compiler`: insertion
-into an existing code tree. It adds no stubs. C13 adds the `Interpreter`.
+**C13 is next.** Use `eager-c13-mam-interpreter` against `cvc5:main`
+(+784/−2, based on `2195810dcc`). It adds the `Interpreter`, which runs code
+trees, and one stub, `QuantifierManager::addInstance`. C14 adds the
+`CodeTreeMap` and the path trees.
 
 | Area | Lines |
 |---|---|
-| The core, `src/theory/quantifiers/eager/` (7 files + README) | +5,217 including the README, −60 of which 48 for `pending.cpp` |
+| The core, `src/theory/quantifiers/eager/` (7 files + README) | +4,689 including the README, −51 of which 48 for `pending.cpp` |
 | Options, `set_defaults`, prop engine policy, module creation, CMake, the `notifyMasterMerge` hook and `getSkolemizationLemma` | +166, −18 |
 | Regressions, `regress0/quantifiers/eager/` (39 files + CMake) | +650 |
 
-**10 PRs remain**, including C12. Eight cover the core (C12–C15, H3,
+**9 PRs remain**, including C13. Seven cover the core (C13–C15, H3,
 C17–C19). W1 and W2 enable the module and add regressions. Each PR should
 build, link and pass CI on its own. Temporary stubs cover callbacks whose
 implementations land later. The solver creates no module until W1.
@@ -122,9 +123,20 @@ implementations land later. The solver creates no module until W1.
   - on the branch, a pattern that does not bind every variable failed the
     new assertion. `MamImpl::addPattern` now ignores those
     (`bindsAllVars`, `eager/ematch-unbound-var-pattern.smt2`).
+- [x] C12 landed in #13447 (`2195810dcc`, 2026-12-23), +791/−8, of which 224
+      are unit tests. Changed in review, brought to the branch by the merge of
+      main (`9566fb477f`):
+  - a pattern that shares a `COMPARE` only processes its second register. Z3
+    also drops the first one, even if its variable is bound to another
+    register, which loses an equality: `f(X, X, X, X)` inserted into the tree
+    of `f(X, X, Y, Y)` matched `f(a, a, b, b)`. The instances were sound, but
+    not of a match;
+  - new unit tests, `test/unit/theory/theory_quantifiers_eager_mam_white.cpp`,
+    which include `mam.cpp` and run the code trees of the compiler on all
+    arguments. They need a change in C14 (see "Notes on the splits").
 
-At `1fb5a1ba20`, the files in `src/theory/quantifiers/eager/` that have
-landed match main at `a61111c7c0`, except for `mam.cpp`, of which main has a
+At `9566fb477f`, the files in `src/theory/quantifiers/eager/` that have
+landed match main at `2195810dcc`, except for `mam.cpp`, of which main has a
 part, and the threshold lookup in
 `qi_queue.cpp`. Only main has `pending.cpp` (see Process).
 
@@ -208,13 +220,13 @@ objects, in landing order (checked again after C2, see "Landing order"):
 | `prop_core` (C6, merged) | `SmtContext::{notifyRelevant, notifyBoolVarDeleted}` | C17 |
 | `egraph` (C8, merged) | `SmtContext::{notifyMerge, propagateBoolENodeAssignment, getCancelFlag}` | C17 |
 | `qi_queue` (C9, merged) | `SmtContext::{internalizeInstance, resourceLimitsExceeded}` plus C8's `getCancelFlag` | C17 |
-| `mam` (C11, merged, to C15; C10 and C12 add no stubs) | `SmtContext::{internalize, resourceLimitsExceeded, getCancelFlag}`; `QuantifierManager::{addInstance, getGeneration}` | `internalize` C18, the others C17; C15 |
+| `mam` (C11 and C12, merged, to C15; C10, C12 and C14 add no stubs) | `SmtContext::{internalize, resourceLimitsExceeded, getCancelFlag}`; `QuantifierManager::{addInstance, getGeneration}` | `internalize` C18, the others C17; C15 |
 | `smt_context`, search (C17) | `SmtContext::{internalize, internalizeAssertion, mkENode, generationOf}` | C18 |
 | `smt_context` (C17) | `EagerEMatching::{mkInstance, mkSkolemization, sendLemma}` | C19 |
 | `eager_e_matching` (C19) | `FactFeed::{FactFeed, flush}` | same PR (C19) |
 
-Main has nine stubs after C11: eight in `SmtContext` and one in
-`QuantifierManager`. C12 adds none. C13 adds `QuantifierManager::addInstance`.
+Main has nine stubs after C12: eight in `SmtContext` and one in
+`QuantifierManager`. C13 adds `QuantifierManager::addInstance`.
 After C15, eight remain, all in `SmtContext`.
 
 The three groups of headers follow the first caller of each component.
@@ -234,15 +246,15 @@ The three groups of headers follow the first caller of each component.
 
 ### Landing order
 
-C1–C4, H1 + C5, H2 + C6 and C8–C11 have merged. The remaining order is
-**C12–C15, H3, C17, C18, C19, W1, W2**.
+C1–C4, H1 + C5, H2 + C6 and C8–C12 have merged. The remaining order is
+**C13–C15, H3, C17, C18, C19, W1, W2**.
 
 Checked on 2026-12-11 by adding the files of each PR to main @ `322d384ad4` in
 this order: every new `.cpp` file compiles, every new header compiles on its
 own, with no `-Wall -Wextra` warnings, and the undefined symbols after each PR
 are those of the table above, and none after C19. `mam.cpp` was compiled only
-as a whole, so the cuts of C13–C15 are not checked. C12 was built on main @
-`b86f0e920d` on 2026-12-22, and passes the Clang of CI's wasm job. The two
+as a whole, so the cuts of C14 and C15 are not checked. C13 was built on main @
+`2195810dcc` on 2026-12-23, and passes the Clang of CI's wasm job. The two
 halves of
 `smt_context.cpp` (C17, C18) were compiled separately.
 
@@ -267,9 +279,9 @@ C16 (now H2) and C20 (now in C19 and W1) are gone.
 | C9 (merged, #13380) | `checker.cpp`, `qi_queue.cpp`, updates to three headers, CMake entries and two stubs | +450/−31 | smt_checker.cpp, qi_queue.cpp |
 | C10 (merged, #13438) | `mam.cpp` lines 1–729 without `isGroundPat` and `mkPatENode`: tagged pointers, label hashing, instructions, `CodeTree`, `CodeTreeManager`; CMake entry | +709 | mam.cpp |
 | C11 (merged, #13441) | `isGroundPat` and `mkPatENode`, with stubs for `SmtContext::internalize` and `QuantifierManager::getGeneration`; `Compiler`, part 1: `mkTree` and `linearise*`, which compile into a new tree | +646/−2 | mam.cpp |
-| **C12 (next)** | `Compiler`, part 2: `insert`, the compatibility checks, `findBestChild`, `setNext` and their members, which compile into an existing tree | +571/−8 | mam.cpp |
-| C13 | `mam.cpp` `Interpreter` (lines 1933–2663) | 730 | mam.cpp |
-| C14 | `mam.cpp` `CodeTreeMap`, path trees, `MamImpl` part 1 (lines 2664–~3345) | 680 | mam.cpp |
+| C12 (merged, #13447) | `Compiler`, part 2: `insert`, the compatibility checks, `findBestChild`, `setNext` and their members, which compile into an existing tree; unit tests | +791/−8 | mam.cpp |
+| **C13 (next)** | `mam.cpp` `Interpreter` (lines 1929–2703), with a stub for `QuantifierManager::addInstance` | +784/−2 | mam.cpp |
+| C14 | `mam.cpp` `CodeTreeMap`, path trees, `MamImpl` part 1 (lines 2704–~3385) | 680 | mam.cpp |
 | C15 | `mam.cpp` `MamImpl` part 2 and the `Mam` facade; `quantifier_manager.cpp` | 590 | mam.cpp, smt_quantifier.cpp |
 | H3 | `fact_feed.h`, `eager_e_matching.h`; the `notifyMasterMerge` hook (see above) | 430 | (original cvc5) |
 | C17 | `smt_context.cpp`: construction, search, propagation, scopes (lines 1–618) | 620 | smt_context.cpp |
@@ -295,10 +307,23 @@ Notes on the splits:
 - **Anonymous-namespace code unused until C15** triggers `-Wunused-*`
   warnings, and CI uses `-Werror`. GCC does not show all of them: the Clang
   of CI's wasm job (emsdk 6.0.8) also has `-Wunused-template`, which failed
-  C10 at first. So check C12–C14 with that Clang before sending them. C10
-  has `[[maybe_unused]]` on `TaggedPtr::tag` and `TaggedPtr::untag`, which
-  the branch does not. C11 removed the first; remove the second in C13,
-  where it is first used.
+  C10 at first. So check C14 with that Clang before sending it, as was done
+  for C13. The `[[maybe_unused]]` that C10 has on `TaggedPtr::tag` and
+  `TaggedPtr::untag` are gone after C13, which first uses the second.
+- **`theory_quantifiers_eager_mam_white` includes `mam.cpp`**, since the
+  compiler is local to it. `MamImpl` is not in the anonymous namespace, as
+  `mam.h` declares it, but has members whose types are. So once it lands, GCC
+  gives `-Wsubobject-linkage` for that test, and CI builds the unit tests with
+  `-Werror`. The branch has these warnings now. Either end C14 before
+  `MamImpl` and rewrite the tests to use `Mam` in C15, which their comment
+  asks for, or ignore the warning in the test until then. The first makes C14
+  ~210 lines and C15 ~1060, so prefer the second unless C15 is split again.
+- **C13, differences from Z3**, all on the branch as well: `INIT` compares the
+  number of arguments before narrowing it to 16 bits, so an n-ary application
+  with 65538 arguments does not match a pattern with two; registers are
+  asserted not to be null, where Z3 tests some of them due to higher-order
+  matching; and a cancellation at a `YIELD` returns the vectors of the open
+  `CONTINUE`s to the pool, as a soft timeout does.
 - **C9** landed with a threshold of 100 in `QiQueue::setup`. The branch
   still reads `--eager-e-matching-threshold` there, while the decision to
   expose it upstream is open. Keep that difference when merging main.
@@ -360,7 +385,7 @@ With W1 they would be ~900 lines. Merge the two if the reviewers do not mind.
   `CgTable` and `FingerprintSet` (C4, done). Direct `EGraph` tests remain
   open after C8.
 - **Changes made in review** come back to the branch by merging main, as for
-  C1–C11. After each merge, check that the files landed so far are
+  C1–C12. After each merge, check that the files landed so far are
   identical: `git diff cvcm/main HEAD -- src/theory/quantifiers/eager` should
   list only files that have not landed, `mam.cpp`, `pending.cpp` and the
   threshold lookup in `qi_queue.cpp` while the option stays experimental.
@@ -403,6 +428,22 @@ PR, with the numbers.
       higher-order and are refused. Between them and two hand-written files,
       every case of `Compiler::insert` was reached. No sat or
       unsat answer contradicts the expected one.
+- [x] After C12 and the changes for C13 (debug build): `ctest -L regress0`
+      passed (3099 tests, 39 of them eager), and the 21 eager unit tests.
+      `--eager-e-matching` added to the 686 regressions of regress0 and
+      `regress1/quantifiers` that have a quantifier: no sat or unsat answer
+      contradicts the expected one, 52 are refused, 10 time out (8s) and 2
+      crash. These 12 behave the same with the `mam.cpp` from before the
+      merge. See below for them.
+- [x] Every instruction of the `Interpreter` was run, and its cleanup after an
+      interruption. The regressions do not reach `IS_CGR`, nor the joints of
+      `CONTINUE` that are ground or nested, so this took 16 hand-written files,
+      all of which gave the right answer. Consider adding some of them to W2.
+- [ ] Look at the 2 crashes: `regress0/fmf/fmf-strange-bounds-2`
+      (`CardinalityExtension::checkNormalForm`, only with the option) and
+      `regress1/quantifiers/issue9477-mbqi-ran` (`WITNESS` in
+      `RemoveTermFormulas`, also without the option, so not from this work).
+      Of the 10 timeouts, 7 are solved in under 4s without the option.
 - [ ] Compare solved count and time on the 388-file Verus set against D1. C9
       changed what happens to pending matches after a cancellation or a pop,
       so it is included in what to measure.
@@ -427,7 +468,7 @@ PR, with the numbers.
 
 1. ~~Is ported MIT code acceptable under the `COPYING` scheme, and in which
    header form?~~ Answered by the merge of C1.
-2. Can we keep splitting the core across 9 more PRs before enabling it in W1?
+2. Can we keep splitting the core across 7 more PRs before enabling it in W1?
    The alternative is a few large PRs reviewed as commit series. Do they want
    `mam.cpp` split into several files?
 3. Is the option `regular` or `expert` while experimental? And do the

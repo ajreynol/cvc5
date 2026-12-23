@@ -1950,29 +1950,48 @@ class ENodeVectorPool
   void recycle(ENodeVector* v) { d_free.push_back(v); }
 
  private:
+  /** All vectors made so far. */
   std::vector<std::unique_ptr<ENodeVector>> d_vectors;
+  /** Those that mk may return. */
   std::vector<ENodeVector*> d_free;
 };
 
 /** The state a CONTINUE backtrack point has to remember. */
 struct ContState
 {
+  /** The vector of the candidates, or null if they are not from the pool. */
   ENodeVector* d_toRecycle;
+  /** The current candidate. */
   ENode* const* d_it;
+  /** The end of the candidates. */
   ENode* const* d_end;
 };
 
+/** An instruction that has further alternatives to try. */
 struct BacktrackPoint
 {
+  /** The instruction, a CHOOSE, BIND or CONTINUE. */
   const Instr* d_instr;
+  /** The value of d_maxGeneration to restore. */
   uint32_t d_oldMaxGeneration;
   union
   {
+    /** For BIND, the current application. */
     ENode* d_curr;
+    /** For CONTINUE. */
     ContState d_rest;
   };
 };
 
+/**
+ * Runs code trees on enodes, and reports the matches to the quantifier
+ * manager. The registers hold enodes. Each instruction either succeeds and
+ * goes on with the next one, or fails and resumes the last backtrack point.
+ *
+ * The code that the compiler makes writes a register before it reads it, so a
+ * register that is read is never null. Z3 checks for null registers, which it
+ * has due to higher-order matching.
+ */
 class Interpreter
 {
  public:
@@ -1994,6 +2013,7 @@ class Interpreter
     d_args.resize(s_initArgsSize, nullptr);
   }
 
+  /** Make room for the registers and backtrack points of t. */
   void init(CodeTree* t)
   {
     if (d_registers.size() < t->getNumRegs())
@@ -2010,6 +2030,10 @@ class Interpreter
     }
   }
 
+  /**
+   * Run t on its candidates. Returns false if it was interrupted, in which case
+   * there may be further matches.
+   */
   bool execute(CodeTree* t)
   {
     d_context.getStats().d_numMamExecs++;
@@ -2041,12 +2065,17 @@ class Interpreter
     return ok;
   }
 
-  /** init(t) must be invoked before executeCore. */
+  /**
+   * Run t on n, which must be relevant. Returns false if it was interrupted.
+   * init(t) must be invoked before executeCore.
+   */
   bool executeCore(CodeTree* t, ENode* n);
 
  private:
+  /** The initial size of d_args. */
   static constexpr size_t s_initArgsSize = 16;
 
+  /** Unmark the candidates of t. */
   void cleanup(CodeTree* t)
   {
     for (ENode* app : t->getCandidates())
@@ -2058,12 +2087,16 @@ class Interpreter
     }
   }
 
+  /** Take the generation of n, which the current match uses, into account. */
   void updateMaxGeneration(ENode* n)
   {
     d_maxGeneration = std::max(d_maxGeneration, d_egraph.getGeneration(n));
   }
 
-  /** Whether n is an application of lbl with numExpectedArgs arguments. */
+  /**
+   * Whether n is an application of lbl with numExpectedArgs arguments that is
+   * the root of its congruence class.
+   */
   static bool isFApp(const ENode* n, TNode lbl, uint16_t numExpectedArgs)
   {
     return n->getDecl() == lbl && n->isCgr()
@@ -2071,9 +2104,10 @@ class Interpreter
   }
 
   /**
-   * The first application of lbl with the expected arity in n's equivalence
-   * class. The arity has to be given explicitly because of the n-ary
-   * operators, whose applications may have any number of arguments.
+   * The first enode for which isFApp holds in the equivalence class of curr,
+   * starting from curr, or null if there is none. The arity has to be given
+   * explicitly because of the n-ary operators, whose applications may have any
+   * number of arguments.
    */
   ENode* getFirstFApp(TNode lbl, uint16_t numExpectedArgs, ENode* curr)
   {
@@ -2085,6 +2119,7 @@ class Interpreter
     return getNextFApp(lbl, numExpectedArgs, curr, curr);
   }
 
+  /** The next one after curr, where the search started from first. */
   ENode* getNextFApp(TNode lbl,
                      uint16_t numExpectedArgs,
                      ENode* first,
@@ -2106,23 +2141,13 @@ class Interpreter
   {
     uint16_t numArgs = pc->d_numArgs;
     ENode* n = d_registers[pc->d_ireg];
+    Assert(n != nullptr);
     TNode f = pc->d_label;
     ENode* first = n;
     const uint32_t* iregs = pc->iregsPtr();
-    for (uint16_t i = 0; i < numArgs; ++i)
-    {
-      if (d_registers[iregs[i]] == nullptr)
-      {
-        return false;
-      }
-    }
-    if (n == nullptr)
-    {
-      return false;
-    }
     if (numArgs > d_args.size())
     {
-      d_args.resize(numArgs + 1, nullptr);
+      d_args.resize(numArgs, nullptr);
     }
     for (uint16_t i = 0; i < numArgs; ++i)
     {
@@ -2151,7 +2176,9 @@ class Interpreter
     return false;
   }
 
-  /** The relevant f-parents of n in which n is the i-th argument. */
+  /**
+   * The relevant f-parents of the class of n in which it is the i-th argument.
+   */
   ENodeVector* mkDepth1Vector(ENode* n, TNode f, uint16_t i)
   {
     ENodeVector* v = d_pool.mk();
@@ -2170,8 +2197,9 @@ class Interpreter
 
   /**
    * The relevant f-parents, in which the parent is the i-th argument, of each
-   * g-parent of the register of j2 where that register is argument
-   * j2->d_argPos.
+   * relevant g-parent of the register of j2 where that register is argument
+   * j2->d_argPos. Here g is j2->d_decl. An enode occurs several times if
+   * several g-parents are equal. Returns null if the register has no parents.
    */
   ENodeVector* mkDepth2Vector(Joint2* j2, TNode f, uint16_t i)
   {
@@ -2205,7 +2233,13 @@ class Interpreter
     return v;
   }
 
+  /**
+   * Collect the candidates for c, from the joint that has the fewest, and add a
+   * backtrack point for them. Returns the first candidate with expectedNumArgs
+   * arguments, or null, without adding a backtrack point, if there is none.
+   */
   ENode* initContinue(const Cont* c, uint16_t expectedNumArgs);
+
   /**
    * Move st to the next relevant application with numArgs arguments, from
    * where it is. The applications may be the whole enode list of the label,
@@ -2225,7 +2259,23 @@ class Interpreter
     return false;
   }
 
-  /** Report a match to the quantifier manager. */
+  /** Drop all backtrack points. */
+  void clearBacktrackStack()
+  {
+    for (; d_top > 0; --d_top)
+    {
+      const BacktrackPoint& bp = d_backtrackStack[d_top - 1];
+      if (bp.d_instr->d_opcode == CONTINUE && bp.d_rest.d_toRecycle != nullptr)
+      {
+        d_pool.recycle(bp.d_rest.d_toRecycle);
+      }
+    }
+  }
+
+  /**
+   * Report a match to the quantifier manager. It only records the match, so the
+   * enodes do not change while a tree is run.
+   */
   void onMatch(TNode q,
                size_t numBindings,
                ENode* const* bindings,
@@ -2235,19 +2285,29 @@ class Interpreter
     d_qm.addInstance(q, numBindings, bindings, maxGeneration);
   }
 
+  /** Tells which enodes are relevant, and when to stop. */
   SmtContext& d_context;
+  /** The E-graph that is matched against. */
   EGraph& d_egraph;
+  /** Receives the matches. */
   QuantifierManager& d_qm;
+  /** The registers of the code. */
   ENodeVector d_registers;
+  /** The bindings of a match, in declaration order. */
   ENodeVector d_bindings;
+  /** The arguments that IS_CGR and GET_CGR look for. */
   ENodeVector d_args;
+  /** The backtrack points, of which the first d_top are in use. */
   std::vector<BacktrackPoint> d_backtrackStack;
+  /** The number of backtrack points in use. */
   size_t d_top;
+  /** The instruction to run next. */
   const Instr* d_pc;
-
-  // auxiliary temporaries
-  /** the maximum generation of an application enode processed */
+  /** The maximum generation of the enodes that the current match uses. */
   uint32_t d_maxGeneration;
+
+  // Temporaries of executeCore, which are members since its jumps may not
+  // cross their initialization.
   uint32_t d_currMaxGeneration;
   uint16_t d_numArgs;
   uint32_t d_oreg;
@@ -2256,6 +2316,7 @@ class Interpreter
   ENode* d_app;
   const Bind* d_b;
 
+  /** The vectors for the candidates of CONTINUE. */
   ENodeVectorPool d_pool;
 };
 
@@ -2277,10 +2338,7 @@ ENode* Interpreter::initContinue(const Cont* c, uint16_t expectedNumArgs)
       case GROUND_TERM_TAG: n = bare.untag<ENode>(); break;
       case VAR_TAG: n = d_registers[bare.unboxInt()]; break;
     }
-    if (n == nullptr)
-    {
-      continue;
-    }
+    Assert(n != nullptr);
     ENode* r = n->getRoot();
     if (r->getPlbls().emptyIntersection(c->d_lblSet))
     {
@@ -2389,11 +2447,11 @@ main_loop:
     case INIT:
       // the root of the tree t, which holds the expected number of arguments
       d_app = d_registers[0];
-      d_numArgs = static_cast<uint16_t>(d_app->getNumArgs());
-      if (d_numArgs != t->expectedNumArgs())
+      if (d_app->getNumArgs() != t->expectedNumArgs())
       {
         goto backtrack;
       }
+      d_numArgs = static_cast<uint16_t>(d_app->getNumArgs());
       for (uint16_t i = 0; i < d_numArgs; ++i)
       {
         d_registers[i + 1] = d_app->getArg(i);
@@ -2404,10 +2462,7 @@ main_loop:
     case COMPARE:
       d_n1 = d_registers[static_cast<const Compare*>(d_pc)->d_reg1];
       d_n2 = d_registers[static_cast<const Compare*>(d_pc)->d_reg2];
-      if (d_n1 == nullptr || d_n2 == nullptr)
-      {
-        goto backtrack;
-      }
+      Assert(d_n1 != nullptr && d_n2 != nullptr);
       if (d_n1->getRoot() != d_n2->getRoot())
       {
         goto backtrack;
@@ -2418,10 +2473,7 @@ main_loop:
     case CHECK:
       d_n1 = d_registers[static_cast<const Check*>(d_pc)->d_reg];
       d_n2 = static_cast<const Check*>(d_pc)->d_enode;
-      if (d_n1 == nullptr)
-      {
-        goto backtrack;
-      }
+      Assert(d_n1 != nullptr && d_n2 != nullptr);
       // A dynamically generated pattern may be a ground if-then-else, in
       // which case the equality check is skipped.
       if (d_n1->getRoot() != d_n2->getRoot()
@@ -2498,6 +2550,7 @@ main_loop:
                    d_egraph.getMaxGeneration(d_numArgs, d_bindings.data()));
       if (d_context.getCancelFlag())
       {
+        clearBacktrackStack();
         return false;
       }
       onMatch(y->d_qa, d_numArgs, d_bindings.data(), d_maxGeneration);
@@ -2581,17 +2634,8 @@ backtrack:
       sinceLastCheck = 0;
       if (d_context.resourceLimitsExceeded())
       {
-        // A soft timeout: clean up before leaving.
-        while (d_top != 0)
-        {
-          BacktrackPoint& bp2 = d_backtrackStack[d_top - 1];
-          if (bp2.d_instr->d_opcode == CONTINUE
-              && bp2.d_rest.d_toRecycle != nullptr)
-          {
-            d_pool.recycle(bp2.d_rest.d_toRecycle);
-          }
-          d_top--;
-        }
+        // a soft timeout
+        clearBacktrackStack();
         return false;
       }
     }
