@@ -2104,6 +2104,7 @@ set(regress_0_tests
   regress0/quantifiers/eager/ematch-11.smt2
   regress0/quantifiers/eager/ematch-12.smt2
   regress0/quantifiers/eager/ematch-ground-arg-after-merge.smt2
+  regress0/quantifiers/eager/ematch-ground-first-pattern.smt2
   regress0/quantifiers/eager/ematch-guarded-by-instance.smt2
   regress0/quantifiers/eager/ematch-multi-pattern.smt2
   regress0/quantifiers/eager/ematch-nested-pattern.smt2

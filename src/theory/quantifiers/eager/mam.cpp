@@ -52,7 +52,6 @@
 #include "base/output.h"
 #include "context/cdhashset.h"
 #include "expr/node_algorithm.h"
-#include "expr/node_manager.h"
 #include "theory/quantifiers/eager/egraph.h"
 #include "theory/quantifiers/eager/enode.h"
 #include "theory/quantifiers/eager/quantifier_manager.h"
@@ -3102,7 +3101,7 @@ class PatternIndex
     }
   }
 
-  /** The code tree for the applications of lbl, or null if it has none. */
+  /** The tree for the applications of lbl to numArgs arguments, or null. */
   CodeTree* getCodeTreeFor(TNode lbl, size_t numArgs) const
   {
     return d_trees.getCodeTreeFor(lbl, numArgs);
@@ -3118,12 +3117,14 @@ class PatternIndex
   PathTree* getPc(uint32_t h1, uint32_t h2) const { return d_pc[h1][h2]; }
 
  private:
+  /** True if the parent labels are maintained for lbl, see d_isPlbl. */
   bool isPlbl(TNode lbl) const
   {
     uint32_t lblId = d_egraph.getDeclIdOption(lbl);
     return d_isPlbl.contains(lblId);
   }
 
+  /** True if the labels are maintained for lbl, see d_isClbl. */
   bool isClbl(TNode lbl) const
   {
     uint32_t lblId = d_egraph.getDeclIdOption(lbl);
@@ -3658,6 +3659,7 @@ class MamImpl
     }
   }
 
+  /** See Mam::notifyPop. */
   void notifyPop()
   {
     if (!d_toMatch.empty())
@@ -3673,42 +3675,31 @@ class MamImpl
     d_newPatterns.clear();
   }
 
+  /**
+   * See Mam::match. If this is interrupted, the work that is left stays
+   * pending, and matches that are found again are ignored by addInstance.
+   */
   void match()
   {
-    for (CodeTree* t : d_toMatch)
+    for (size_t i = 0; i < d_toMatch.size(); ++i)
     {
+      CodeTree* t = d_toMatch[i];
       Trace("eager-mam-order")
           << "match tree " << t->getRootLbl() << " with "
           << t->getCandidates().size() << " candidates" << std::endl;
       Assert(t->hasCandidates());
       if (!d_interpreter.execute(t))
       {
+        // the trees before t have no candidates anymore
+        d_toMatch.erase(d_toMatch.begin(), d_toMatch.begin() + i);
         return;
       }
       t->resetCandidates();
     }
     d_toMatch.clear();
-    if (!d_newPatterns.empty())
+    if (!d_newPatterns.empty() && matchNewPatterns())
     {
-      matchNewPatterns();
       d_newPatterns.clear();
-    }
-  }
-
-  /** Run the tree t over every relevant application of lbl. */
-  void executeOnRelevant(CodeTree* t, TNode lbl)
-  {
-    d_interpreter.init(t);
-    // executeCore may internalize new applications of lbl, which can grow
-    // and reallocate the context's enode vector for lbl, so the vector
-    // itself (not just its size) is re-fetched on every iteration.
-    for (size_t i = 0; i < d_egraph.enodesOf(lbl).size(); ++i)
-    {
-      ENode* curr = d_egraph.enodesOf(lbl)[i];
-      if (d_context.getPropCore().isRelevant(curr->getExpr()))
-      {
-        d_interpreter.executeCore(t, curr);
-      }
     }
   }
 
@@ -3730,8 +3721,14 @@ class MamImpl
     }
   }
 
+  /** See Mam::hasWork. */
   bool hasWork() const { return !d_toMatch.empty() || !d_newPatterns.empty(); }
 
+  /**
+   * Invoked before the class of r1 is merged into that of r2: adds the
+   * applications that may match due to this to the candidates, and the labels
+   * of r1 to those of r2.
+   */
   void notifyMerge(ENode* r1, ENode* r2)
   {
     d_context.getStats().d_numMamAddEq++;
@@ -3759,6 +3756,7 @@ class MamImpl
   }
 
  private:
+  /** Add app to the candidates of t, if t is not null. */
   void addCandidate(CodeTree* t, ENode* app)
   {
     if (t != nullptr)
@@ -3777,6 +3775,7 @@ class MamImpl
     }
   }
 
+  /** Add app to the candidates of the tree for its symbol, if there is one. */
   void addCandidate(ENode* app)
   {
     CodeTree* t = d_index.getCodeTreeFor(app->getDecl(), app->getNumArgs());
@@ -3794,7 +3793,10 @@ class MamImpl
            || (n2->getRoot() == d_r1 && n1->getRoot() == d_r2);
   }
 
-  /** Collect new E-matching candidates using the inverted path index t. */
+  /**
+   * Follow the paths of the inverted path index t from the class of r, and add
+   * the applications at their ends to the candidates.
+   */
   void collectParents(ENode* r, PathTree* t)
   {
     if (t == nullptr)
@@ -3913,6 +3915,10 @@ class MamImpl
     d_inCollectParents = false;
   }
 
+  /**
+   * Collect the candidates due to a variable that occurs twice, with a parent
+   * in the class of r1 and one in that of r2. See PatternIndex::d_pp.
+   */
   void processPp(ENode* r1, ENode* r2)
   {
     ApproxSet& plbls1 = r1->getPlbls();
@@ -3955,6 +3961,10 @@ class MamImpl
     }
   }
 
+  /**
+   * Collect the candidates due to a subterm that has a parent in the class of
+   * r1 and may match an enode in that of r2. See PatternIndex::d_pc.
+   */
   void processPc(ENode* r1, ENode* r2)
   {
     ApproxSet& plbls = r1->getPlbls();
@@ -3976,23 +3986,57 @@ class MamImpl
     }
   }
 
-  void matchNewPatterns()
+  /**
+   * Run the tree t over every relevant application of lbl. Returns false if it
+   * was interrupted.
+   */
+  bool executeOnRelevant(CodeTree* t, TNode lbl)
+  {
+    d_interpreter.init(t);
+    // executeCore may internalize new applications of lbl, which can grow
+    // and reallocate the context's enode vector for lbl, so the vector
+    // itself (not just its size) is re-fetched on every iteration.
+    for (size_t i = 0; i < d_egraph.enodesOf(lbl).size(); ++i)
+    {
+      ENode* curr = d_egraph.enodesOf(lbl)[i];
+      if (d_context.getPropCore().isRelevant(curr->getExpr())
+          && !d_interpreter.executeCore(t, curr))
+      {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * Match the new patterns with the enodes that exist already. Returns false
+   * if it was interrupted.
+   */
+  bool matchNewPatterns()
   {
     Trace("eager-mam-newpat") << "matchNewPatterns: " << d_newPatterns.size()
                               << " new patterns" << std::endl;
     // a temporary tree per label and number of arguments, in the order they
     // are made
-    std::vector<std::pair<TNode, CodeTree*>> tmpTrees;
+    std::vector<std::pair<TNode, std::unique_ptr<CodeTree>>> tmpTrees;
     std::map<std::pair<uint32_t, size_t>, CodeTree*> lblToTree;
     for (const std::pair<Node, Node>& kv : d_newPatterns)
     {
       if (d_context.getCancelFlag())
       {
-        break;
+        return false;
       }
       TNode q = kv.first;
       TNode mp = kv.second;
-      TNode p = mp[0];
+      // The head is the first pattern that is not ground, since there is no
+      // tree for a ground one. Z3 takes the first pattern, and misses matches.
+      size_t headIdx = 0;
+      while (isGroundPat(mp[headIdx]))
+      {
+        ++headIdx;
+        Assert(headIdx < mp.getNumChildren());
+      }
+      TNode p = mp[headIdx];
       TNode lbl = getDecl(p);
       if (d_egraph.getNumENodesOf(lbl) > 0)
       {
@@ -4001,25 +4045,29 @@ class MamImpl
         auto it = lblToTree.find(key);
         if (it == lblToTree.end())
         {
-          CodeTree* tmpTree = d_compiler.mkTree(q, mp, 0, false);
-          lblToTree[key] = tmpTree;
-          tmpTrees.emplace_back(lbl, tmpTree);
+          tmpTrees.emplace_back(lbl,
+                                std::unique_ptr<CodeTree>(
+                                    d_compiler.mkTree(q, mp, headIdx, false)));
+          lblToTree[key] = tmpTrees.back().second.get();
         }
         else
         {
-          d_compiler.insert(it->second, q, mp, 0, true);
+          d_compiler.insert(it->second, q, mp, headIdx, true);
         }
       }
     }
 
-    for (const std::pair<TNode, CodeTree*>& lt : tmpTrees)
+    for (const auto& [lbl, tree] : tmpTrees)
     {
       Trace("eager-mam-newpat")
-          << "  running tree for " << lt.first << " over "
-          << d_egraph.enodesOf(lt.first).size() << " enodes" << std::endl;
-      executeOnRelevant(lt.second, lt.first);
-      delete lt.second;
+          << "  running tree for " << lbl << " over "
+          << d_egraph.enodesOf(lbl).size() << " enodes" << std::endl;
+      if (!executeOnRelevant(tree.get(), lbl))
+      {
+        return false;
+      }
     }
+    return true;
   }
 
   /** The context the machine is part of. */
@@ -4034,10 +4082,12 @@ class MamImpl
   CodeTreeManager d_ctManager;
   /** Compiles the patterns. */
   Compiler d_compiler;
+  /** Runs the code trees. */
   Interpreter d_interpreter;
   /** The code trees, and what finds the candidates for them. */
   PatternIndex d_index;
 
+  /** The code trees that have candidates, in the order they got them. */
   std::vector<CodeTree*> d_toMatch;
   /**
    * The quantified formulas and multi-patterns added since the last match,
@@ -4045,14 +4095,15 @@ class MamImpl
    */
   std::vector<std::pair<Node, Node>> d_newPatterns;
 
+  /** The vectors that collectParents uses. */
   ENodeVectorPool d_pool;
-
-  /** temporary field used to collect candidates */
+  /** The path trees that collectParents has to follow. */
   std::vector<PathTree*> d_todo;
 
+  /** The roots of the classes that notifyMerge is for, or null. */
   ENode* d_r1;
   ENode* d_r2;
-  /** true while collectParents is running, for the statistics */
+  /** True while collectParents is running, for the statistics. */
   bool d_inCollectParents = false;
 };
 
