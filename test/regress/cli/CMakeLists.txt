@@ -1145,6 +1145,7 @@ set(regress_0_tests
   regress0/fp/wrong-model.smt2
   regress0/fuzz_1.smtv1.smt2
   regress0/fuzz_3.smtv1.smt2
+  regress0/get-model-div-by-zero.smt2
   regress0/get-value-div-0.smt2
   regress0/get-value-incremental.smt2
   regress0/get-value-ints.smt2
@@ -1940,13 +1941,16 @@ set(regress_0_tests
   regress0/proofs/str-contains-repl-all-char.smt2
   regress0/proofs/str-contains-repl-self-tgt-leq-one.smt2
   regress0/proofs/str-contains-strip-from-int.smt2
+  regress0/proofs/str-ctn-concat-com-non-ctn-nested-strip.smt2
   regress0/proofs/str-ctn-const-split-macro.smt2
   regress0/proofs/str-deq-ext-nf-issue779.smt2
   regress0/proofs/str-eq-len-unify-prefix-poly-norm.smt2
   regress0/proofs/str-i-cycle-e-const-component.smt2
   regress0/proofs/str-indexof-len.smt2
+  regress0/proofs/str-indexof-no-contains-len-conv.smt2
   regress0/proofs/str-indexof-strip-char-pre.smt2
   regress0/proofs/str-indexof-strip-const-prefix-macro.smt2
+  regress0/proofs/str-indexof-strip-const-prefix-multichar.smt2
   regress0/proofs/str-indexof-strip-prefix-len.smt2
   regress0/proofs/str-leq-id.smt2
   regress0/proofs/str-leq-concat-unify.smt2
@@ -1954,10 +1958,13 @@ set(regress_0_tests
   regress0/proofs/str-repl-char-ncontrib-find-substr.smt2
   regress0/proofs/str-replace-one-pre.smt2
   regress0/proofs/str-replace-re-emp-re.smt2
+  regress0/proofs/str-rpl-nctn-nested-strip.smt2
   regress0/proofs/str-rpl-nctn-strip-mset-nss.smt2
+  regress0/proofs/str-strip-endpoints-ctn-both-ends.smt2
   regress0/proofs/str-strip-endpoints-ctn-suffix-symbolic-pattern.smt2
   regress0/proofs/str-strip-endpoints-overlap-long-pattern.smt2
   regress0/proofs/str-strip-endpoints-replace-from-int.smt2
+  regress0/proofs/str-strip-endpoints-replace-suffix-overlap.smt2
   regress0/proofs/subtype-elim-1.smt2
   regress0/proofs/subtype-elim-2.smt2
   regress0/proofs/subtype-elim-rare-fail.smt2
@@ -2147,6 +2154,8 @@ set(regress_0_tests
   regress0/quantifiers/issue13353-var-elim-keep-pattern.smt2
   regress0/quantifiers/issue13353-var-elim-pattern.smt2
   regress0/quantifiers/issue13365-pool-not-set.smt2
+  regress0/quantifiers/issue13420-mbqi-ran-uf.smt2
+  regress0/quantifiers/issue13420-mbqi-ran-unsat.smt2
   regress0/quantifiers/issue2031-bv-var-elim.smt2
   regress0/quantifiers/issue2033-macro-arith.smt2
   regress0/quantifiers/issue2035.smt2
@@ -2934,6 +2943,9 @@ set(regress_0_tests
   regress0/test9.cvc.smt2
   regress0/timeout_core_empty.smt2
   regress0/timeout_core_simple.smt2
+  regress0/to-core-assuming-model-subs.smt2
+  regress0/to-core-model-div-by-zero.smt2
+  regress0/to-core-model-subs.smt2
   regress0/to-core-model.smt2
   regress0/to-core-proof.smt2
   regress0/to-core-uc.smt2
@@ -3943,6 +3955,7 @@ set(regress_1_tests
   regress1/quantifiers/issue8572-sygus-inst-ic-purify.smt2
   regress1/quantifiers/issue8736.smt2
   regress1/quantifiers/issue8881-rd-types.smt2
+  regress1/quantifiers/issue9477-mbqi-ran.smt2
   regress1/quantifiers/issue9545-mini-agg.smt2
   regress1/quantifiers/issue993.smt2
   regress1/quantifiers/issue9949.smt2
@@ -5033,8 +5046,6 @@ set(regression_disabled_tests
   regress1/quantifiers/sygus-inst-ufnia-sat-t3_rw1505.smt2
   # timeout on some builds after not applying default sygus options when using sygus-inst
   regress1/quantifiers/issue4062-cegqi-aux.smt2
-  # timeout instead of unknown on some builds
-  regress1/quantifiers/issue9477-mbqi-ran.smt2
   # proof testing times out on nightlies
   regress1/quantifiers/mbqi-enum-dtype-ops.smt2
   # invalid converted input references a missing TPTP source file
