@@ -12,6 +12,8 @@
 
 #include "theory/quantifiers/inst_strategy_mbqi.h"
 
+#include "expr/array_store_all.h"
+#include "expr/function_array_const.h"
 #include "expr/node_algorithm.h"
 #include "expr/sequence.h"
 #include "expr/skolem_manager.h"
@@ -94,6 +96,49 @@ class PurifyRanNodeConverter : public NodeConverter
   std::vector<Node> d_constraints;
 };
 
+/**
+ * Collect the values of uninterpreted sorts that occur in n, where n is a model
+ * value. This includes those that are hidden in the payload of a constant.
+ *
+ * @param n The model value.
+ * @param visited The terms we have already visited, which is updated.
+ * @param values Maps uninterpreted sorts to their values we have found.
+ */
+void collectUSortValues(const Node& n,
+                        std::unordered_set<Node>& visited,
+                        std::map<TypeNode, std::vector<Node>>& values)
+{
+  std::vector<Node> visit{n};
+  do
+  {
+    Node cur = visit.back();
+    visit.pop_back();
+    if (!visited.insert(cur).second)
+    {
+      continue;
+    }
+    switch (cur.getKind())
+    {
+      case Kind::UNINTERPRETED_SORT_VALUE:
+        values[cur.getType()].push_back(cur);
+        break;
+      case Kind::STORE_ALL:
+        visit.push_back(cur.getConst<ArrayStoreAll>().getValue());
+        break;
+      case Kind::FUNCTION_ARRAY_CONST:
+        visit.push_back(cur.getConst<FunctionArrayConst>().getArrayValue());
+        break;
+      case Kind::CONST_SEQUENCE:
+      {
+        const std::vector<Node>& elems = cur.getConst<Sequence>().getVec();
+        visit.insert(visit.end(), elems.begin(), elems.end());
+        break;
+      }
+      default: visit.insert(visit.end(), cur.begin(), cur.end()); break;
+    }
+  } while (!visit.empty());
+}
+
 }  // namespace
 
 InstStrategyMbqi::InstStrategyMbqi(Env& env,
@@ -101,7 +146,9 @@ InstStrategyMbqi::InstStrategyMbqi(Env& env,
                                    QuantifiersInferenceManager& qim,
                                    QuantifiersRegistry& qr,
                                    TermRegistry& tr)
-    : QuantifiersModule(env, qs, qim, qr, tr), d_globalSyms(userContext())
+    : QuantifiersModule(env, qs, qim, qr, tr),
+      d_usortValuesComputed(false),
+      d_globalSyms(userContext())
 {
   // some kinds may appear in model values that cannot be asserted
   // if arraysExp is enabled, we allow STORE_ALL terms in assertions.
@@ -196,6 +243,9 @@ void InstStrategyMbqi::check(Theory::Effort e, QEffort quant_e)
     Trace("mbqi-model-exp") << ee->debugPrintEqc() << std::endl;
     Trace("mbqi-model-exp") << std::endl;
   }
+  // the model has changed since the last call
+  d_usortValues.clear();
+  d_usortValuesComputed = false;
   // see if the negation of each quantified formula is satisfiable in the model
   std::vector<Node> disj;
   std::vector<TNode> visit;
@@ -305,6 +355,13 @@ void InstStrategyMbqi::process(Node q)
         Assert(rv.getKind() == Kind::UNINTERPRETED_SORT_VALUE);
         convertToQuery(rv, tmpConvertMap, freshVarType);
       }
+    }
+    // The domain also includes the values that occur only in the values of
+    // other types, e.g. arrays or datatypes over this sort. We must consider
+    // these as well, or otherwise q may not hold in the model.
+    for (const Node& v : getModelValuesForUSort(tn))
+    {
+      convertToQuery(v, tmpConvertMap, freshVarType);
     }
   }
   // constraint: the skolems of the given type are equal to one of the variables
@@ -527,6 +584,28 @@ bool InstStrategyMbqi::tryInstantiation(
   }
   Trace("mbqi") << "...success, instantiated" << std::endl;
   return true;
+}
+
+const std::vector<Node>& InstStrategyMbqi::getModelValuesForUSort(
+    const TypeNode& tn)
+{
+  Assert(tn.isUninterpretedSort());
+  if (!d_usortValuesComputed)
+  {
+    d_usortValuesComputed = true;
+    // We traverse the equality engine instead of the representative set, since
+    // the latter does not include constant arrays.
+    FirstOrderModel* fm = d_treg.getModel();
+    std::unordered_set<Node> visited;
+    eq::EqClassesIterator eqcs_i(fm->getEqualityEngine());
+    while (!eqcs_i.isFinished())
+    {
+      Node r = fm->getRepresentative(*eqcs_i);
+      ++eqcs_i;
+      collectUSortValues(r, visited, d_usortValues);
+    }
+  }
+  return d_usortValues[tn];
 }
 
 Node InstStrategyMbqi::convertToQuery(

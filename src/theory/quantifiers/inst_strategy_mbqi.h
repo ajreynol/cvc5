@@ -81,6 +81,16 @@ class InstStrategyMbqi : public QuantifiersModule
    */
   void process(Node q);
   /**
+   * Get the values of the uninterpreted sort tn that occur in the current
+   * model, including those that occur only in the values of other types.
+   *
+   * For example, if the value of an array maps an index to the value @U_1 of
+   * sort U, then @U_1 is an element of U in the current model, although there
+   * may be no term of sort U whose value is @U_1. Such values are not in the
+   * representative set of the model.
+   */
+  const std::vector<Node>& getModelValuesForUSort(const TypeNode& tn);
+  /**
    * Convert to query.
    *
    * This converts term t that is the body of a quantified
@@ -145,6 +155,13 @@ class InstStrategyMbqi : public QuantifiersModule
   Result checkWithSubsolverSimple(Node query, const SubsolverSetupInfo& info);
   /** The quantified formulas that we succeeded in checking */
   std::unordered_set<Node> d_quantChecked;
+  /**
+   * The values of each uninterpreted sort that occur in the current model, see
+   * getModelValuesForUSort.
+   */
+  std::map<TypeNode, std::vector<Node>> d_usortValues;
+  /** Have we computed the above map for the current model? */
+  bool d_usortValuesComputed;
   /** Kinds that cannot appear in queries */
   std::unordered_set<Kind, kind::KindHashFunction> d_nonClosedKinds;
   /** Proves existentials for witnesses eliminated from instantiations */
