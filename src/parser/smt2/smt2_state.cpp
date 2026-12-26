@@ -1708,6 +1708,15 @@ Sort Smt2State::getParametricSort(const std::string& name,
         "Extra parentheses around sort name not "
         "permitted in SMT-LIB");
   }
+  // Sorts declared or defined by the user take precedence over the builtin
+  // parametric sorts below, which are not bound in the symbol table, and hence
+  // do not prevent the user from declaring a sort with the same name. The
+  // exceptions are Relation and Table, which are always bound as (nullary)
+  // builtin sorts, see addCoreSymbols, and thus cannot be declared by the user.
+  if (name != "Relation" && name != "Table" && isDeclared(name, SYM_SORT))
+  {
+    return ParserState::getParametricSort(name, args);
+  }
   // builtin parametric sorts are handled manually
   Sort t;
   if (name == "Array" && isTheoryEnabled(internal::theory::THEORY_ARRAYS))

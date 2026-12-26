@@ -388,7 +388,9 @@ class Smt2State : public ParserState
    */
   Term applyParseOp(const ParseOp& p, std::vector<Term>& args);
   /**
-   * Returns a (parameterized) sort, given a name and args.
+   * Returns a (parameterized) sort, given a name and args. If name was declared
+   * or defined by the user, this is an instance of the user's sort, even if
+   * name is also the name of a builtin parametric sort, e.g. Set.
    */
   Sort getParametricSort(const std::string& name,
                          const std::vector<Sort>& args) override;

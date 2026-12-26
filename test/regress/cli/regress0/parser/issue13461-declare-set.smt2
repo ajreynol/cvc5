@@ -1,0 +1,10 @@
+; EXPECT: sat
+(set-logic ALL)
+(declare-sort Set 1)
+(declare-const a (Set Bool))
+(declare-const b (Set Bool))
+(declare-const c (Set Bool))
+(declare-const d (Set Bool))
+(declare-const e (Set Bool))
+(assert (distinct a b c d e))
+(check-sat)
