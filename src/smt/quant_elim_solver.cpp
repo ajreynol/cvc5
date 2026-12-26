@@ -22,6 +22,7 @@
 #include "theory/quantifiers/cegqi/nested_qe.h"
 #include "theory/quantifiers_engine.h"
 #include "theory/theory_engine.h"
+#include "theory/theory_model.h"
 #include "util/string.h"
 
 using namespace cvc5::internal::theory;
@@ -36,6 +37,34 @@ QuantElimSolver::QuantElimSolver(Env& env, SmtSolver& sms, ContextManager* ctx)
 }
 
 QuantElimSolver::~QuantElimSolver() {}
+
+/**
+ * Returns true if n contains an application of an operator whose value is
+ * unspecified for some arguments, e.g. division by zero. Note that division by
+ * a non-zero constant is rewritten to a total operator, and that datatype
+ * selectors do not need to be considered since they are symbols.
+ */
+static bool hasPartialOperator(const Node& n)
+{
+  static const std::unordered_set<Kind, kind::KindHashFunction> partialKinds = {
+      Kind::DIVISION,
+      Kind::INTS_DIVISION,
+      Kind::INTS_MODULUS,
+      Kind::SQRT,
+      Kind::ARCSINE,
+      Kind::ARCCOSINE,
+      Kind::ARCCOSECANT,
+      Kind::ARCSECANT,
+      Kind::SEQ_NTH,
+      Kind::SET_CHOOSE,
+      Kind::BAG_CHOOSE,
+      Kind::FLOATINGPOINT_MIN,
+      Kind::FLOATINGPOINT_MAX,
+      Kind::FLOATINGPOINT_TO_UBV,
+      Kind::FLOATINGPOINT_TO_SBV,
+      Kind::FLOATINGPOINT_TO_REAL};
+  return expr::hasSubtermKinds(partialKinds, n);
+}
 
 Node QuantElimSolver::getQuantifierElimination(Node q,
                                                bool doFull,
@@ -67,13 +96,14 @@ Node QuantElimSolver::getQuantifierElimination(Node q,
   std::unordered_set<Node> syms;
   expr::getSymbols(q, syms);
   bool closed = false;
+  // The substitution used for skolemizing q, if it is closed
+  Subs sq;
   if (syms.empty())
   {
     // Partial elimination is irrelevant since we have a closed formula, so we
     // assume we are doing full elimination.
     doFull = true;
     closed = true;
-    Subs sq;
     SkolemManager* sm = nm->getSkolemManager();
     for (const Node& v : q[0])
     {
@@ -107,6 +137,36 @@ Node QuantElimSolver::getQuantifierElimination(Node q,
   SmtDriverSingleCall sdsc(d_env, d_smtSolver, d_ctx);
   Result r = sdsc.checkSat(std::vector<Node>{ne.notNode()});
   Trace("smt-qe") << "Query returned " << r << std::endl;
+  if (closed && r.getStatus() == Result::SAT && hasPartialOperator(ne))
+  {
+    // The query may be satisfiable only for some interpretations of partial
+    // operators outside of their domain, e.g. (exists ((x Int)) (= (div x 0)
+    // 5)) is neither valid nor unsatisfiable. We can only conclude a constant
+    // if the values of the variables in the model are a witness regardless of
+    // this interpretation. This is the case if ne rewrites to false for these
+    // values, since rewriting does not evaluate partial operators outside of
+    // their domain. Note this does not rely on the model being correct.
+    TheoryEngine* te = d_smtSolver.getTheoryEngine();
+    Assert(te != nullptr);
+    Node nev = ne;
+    if (te->buildModel())
+    {
+      TheoryModel* m = te->getModel();
+      Subs sm;
+      for (const Node& k : sq.d_subs)
+      {
+        // variables may have been solved during preprocessing
+        Node ks = d_smtSolver.getPreprocessor()->applySubstitutions(k);
+        sm.add(k, m->getValue(ks));
+      }
+      nev = rewrite(sm.apply(ne));
+    }
+    Trace("smt-qe") << "Evaluated query is " << nev << std::endl;
+    if (!nev.isConst() || nev.getConst<bool>())
+    {
+      return getResultForFailure(q);
+    }
+  }
   if (r.getStatus() != Result::UNSAT)
   {
     if (r.getStatus() != Result::SAT && doFull)
@@ -114,8 +174,7 @@ Node QuantElimSolver::getQuantifierElimination(Node q,
       verbose(1)
           << "While performing quantifier elimination, unexpected result : "
           << r << " for query." << std::endl;
-      // failed, return original
-      return q;
+      return getResultForFailure(q);
     }
     // must use original quantified formula to compute QE, which ensures that
     // e.g. term formula removal is not run on the body. Notice that we assume
@@ -179,6 +238,19 @@ Node QuantElimSolver::getQuantifierElimination(Node q,
   }
   // otherwise, just true/false
   return nm->mkConst(!polarity);
+}
+
+Node QuantElimSolver::getResultForFailure(const Node& q)
+{
+  // Rewriting may eliminate all variables, e.g. if they do not occur in the
+  // body, or are equated to a term.
+  Node qr = rewrite(q);
+  if (expr::hasBoundVar(qr))
+  {
+    return q;
+  }
+  SubtypeElimNodeConverter senc(nodeManager());
+  return senc.convert(qr);
 }
 
 }  // namespace smt
