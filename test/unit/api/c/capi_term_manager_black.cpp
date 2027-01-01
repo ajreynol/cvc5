@@ -1123,6 +1123,39 @@ TEST_F(TestCApiBlackTermManager, mk_string)
             std::u32string(s));
 }
 
+TEST_F(TestCApiBlackTermManager, mk_string_from_char32_n)
+{
+  // not null-terminated, and contains U+0000 at the beginning, middle and end
+  const char32_t s[] = {0, 'a', 0, 0x2FFFF, 0};
+  size_t size;
+  Cvc5Term t = cvc5_mk_string_from_char32_n(d_tm, s, 5);
+  ASSERT_EQ(cvc5_term_to_string(t),
+            std::string("\"\\u{0}a\\u{0}\\u{2ffff}\\u{0}\""));
+  const char32_t* res = cvc5_term_get_u32string_value_n(t, &size);
+  ASSERT_EQ(std::u32string(res, size), std::u32string(s, 5));
+  // same as when using escape sequences
+  ASSERT_TRUE(cvc5_term_is_equal(cvc5_mk_string_from_char32_n(d_tm, s, 3),
+                                 cvc5_mk_string(d_tm, "\\u{0}a\\u{0}", true)));
+  // characters past the given size are ignored
+  ASSERT_TRUE(cvc5_term_is_equal(cvc5_mk_string_from_char32_n(d_tm, U"abc", 2),
+                                 cvc5_mk_string(d_tm, "ab", false)));
+  // the empty string
+  Cvc5Term empty = cvc5_mk_string(d_tm, "", false);
+  ASSERT_TRUE(
+      cvc5_term_is_equal(cvc5_mk_string_from_char32_n(d_tm, s, 0), empty));
+  ASSERT_TRUE(cvc5_term_is_equal(cvc5_mk_string_from_char32_n(d_tm, nullptr, 0),
+                                 empty));
+
+  ASSERT_CVC5_ERROR(cvc5_mk_string_from_char32_n(nullptr, s, 5),
+                    "unexpected NULL argument");
+  ASSERT_CVC5_ERROR(cvc5_mk_string_from_char32_n(d_tm, nullptr, 1),
+                    "unexpected NULL argument");
+  // characters past U+0000 are checked
+  const char32_t invalid[] = {0, 0x30000};
+  ASSERT_CVC5_ERROR(cvc5_mk_string_from_char32_n(d_tm, invalid, 2),
+                    "Expected unicode string");
+}
+
 TEST_F(TestCApiBlackTermManager, mk_term)
 {
   Cvc5Sort bvsort = cvc5_mk_bv_sort(d_tm, 32);

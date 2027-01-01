@@ -2117,6 +2117,18 @@ const char32_t* cvc5_term_get_u32string_value(Cvc5Term term)
   return res.c_str();
 }
 
+const char32_t* cvc5_term_get_u32string_value_n(Cvc5Term term, size_t* size)
+{
+  static thread_local std::u32string res;
+  CVC5_CAPI_TRY_CATCH_BEGIN;
+  CVC5_CAPI_CHECK_TERM(term);
+  CVC5_CAPI_CHECK_NOT_NULL(size);
+  res = term->d_term.getU32StringValue();
+  *size = res.size();
+  CVC5_CAPI_TRY_CATCH_END;
+  return cvc5::cvc5_capi_has_error() ? nullptr : res.c_str();
+}
+
 bool cvc5_term_is_real32_value(Cvc5Term term)
 {
   bool res = false;
@@ -3557,6 +3569,19 @@ Cvc5Term cvc5_mk_string_from_char32(Cvc5TermManager* tm, const char32_t* s)
   CVC5_CAPI_CHECK_NOT_NULL(tm);
   CVC5_CAPI_CHECK_NOT_NULL(s);
   res = tm->export_term(tm->d_tm.mkString(s));
+  CVC5_CAPI_TRY_CATCH_END;
+  return res;
+}
+
+Cvc5Term cvc5_mk_string_from_char32_n(Cvc5TermManager* tm,
+                                      const char32_t* s,
+                                      size_t size)
+{
+  Cvc5Term res = nullptr;
+  CVC5_CAPI_TRY_CATCH_BEGIN;
+  CVC5_CAPI_CHECK_NOT_NULL(tm);
+  CVC5_API_CHECK(s || size == 0) << "unexpected NULL argument for 's'";
+  res = tm->export_term(tm->d_tm.mkString(std::u32string(s, size)));
   CVC5_CAPI_TRY_CATCH_END;
   return res;
 }

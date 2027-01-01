@@ -540,6 +540,39 @@ TEST_F(TestCApiBlackTerm, get_string)
   ASSERT_EQ(cvc5_term_get_u32string_value(s1), std::u32string(U"abcde"));
 }
 
+TEST_F(TestCApiBlackTerm, get_u32string_value_n)
+{
+  size_t size;
+  Cvc5Term s1 = cvc5_mk_string(d_tm, "abcde", false);
+  const char32_t* res = cvc5_term_get_u32string_value_n(s1, &size);
+  ASSERT_EQ(size, 5);
+  ASSERT_EQ(res, std::u32string(U"abcde"));
+
+  // U+0000 does not indicate the end of the value
+  Cvc5Term s2 = cvc5_mk_string(d_tm, "a\\u{0}b\\u{0}", true);
+  res = cvc5_term_get_u32string_value_n(s2, &size);
+  ASSERT_EQ(size, 4);
+  ASSERT_EQ(std::u32string(res, size), std::u32string(U"a\0b\0", 4));
+  ASSERT_EQ(res[size], U'\0');
+
+  // the empty string is not represented by NULL
+  Cvc5Term s3 = cvc5_mk_string(d_tm, "", false);
+  res = cvc5_term_get_u32string_value_n(s3, &size);
+  ASSERT_EQ(size, 0);
+  ASSERT_NE(res, nullptr);
+  ASSERT_EQ(res[0], U'\0');
+
+  ASSERT_CVC5_ERROR(cvc5_term_get_u32string_value_n(nullptr, &size),
+                    "invalid term");
+  ASSERT_CVC5_ERROR(cvc5_term_get_u32string_value_n(s1, nullptr),
+                    "unexpected NULL argument");
+  ASSERT_CVC5_ERROR(cvc5_term_get_u32string_value_n(cvc5_mk_true(d_tm), &size),
+                    "Term to be a string value");
+  ASSERT_EQ(cvc5_term_get_u32string_value_n(cvc5_mk_true(d_tm), &size),
+            nullptr);
+  cvc5_reset_error();
+}
+
 TEST_F(TestCApiBlackTerm, get_real)
 {
   int32_t num32;

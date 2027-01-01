@@ -1426,10 +1426,34 @@ CVC5_EXPORT bool cvc5_term_is_string_value(Cvc5Term term);
  *       cvc5_term_is_string_value()).
  * @note This is not to be confused with cvc5_term_to_string(), which returns
  *       some string representation of the term, whatever data it may hold.
+ * @note The returned string is null-terminated, but the string value itself may
+ *       contain the character U+0000. In this case, the terminator does not
+ *       indicate the end of the value. Use cvc5_term_get_u32string_value_n()
+ *       to additionally get the length of the value.
  * @param term The term.
  * @return The string term as a native UTF-32 string value.
+ * @note The returned char32_t* pointer is only valid until the next call to
+ *       this function.
  */
 CVC5_EXPORT const char32_t* cvc5_term_get_u32string_value(Cvc5Term term);
+/**
+ * Get the native UTF-32 string representation of a string value and its length.
+ *
+ * In contrast to cvc5_term_get_u32string_value(), this allows to determine the
+ * end of string values that contain the character U+0000.
+ *
+ * @note Requires that the term is a string value (see
+ *       cvc5_term_is_string_value()).
+ * @param term The term.
+ * @param size The resulting number of characters of the string value, not
+ *             including the null terminator.
+ * @return The string term as a native UTF-32 string value. This string is
+ *         null-terminated, also if `size` is 0.
+ * @note The returned char32_t* pointer is only valid until the next call to
+ *       this function.
+ */
+CVC5_EXPORT const char32_t* cvc5_term_get_u32string_value_n(Cvc5Term term,
+                                                            size_t* size);
 
 /**
  * Determine if a given term is a rational value whose numerator fits into an
@@ -3255,12 +3279,34 @@ CVC5_EXPORT Cvc5Term cvc5_mk_string(Cvc5TermManager* tm,
  * Create a String constant from a UTF-32 string.
  * This function does not support escape sequences as wide character already
  * supports unicode characters.
+ * @note The string is read up to the first null character. Use
+ *       cvc5_mk_string_from_char32_n() to create String constants that contain
+ *       the character U+0000.
  * @param tm The term manager instance.
- * @param s The UTF-32 string this constant represents.
+ * @param s The (null-terminated) UTF-32 string this constant represents.
  * @return The String constant.
  */
 CVC5_EXPORT Cvc5Term cvc5_mk_string_from_char32(Cvc5TermManager* tm,
                                                 const char32_t* s);
+
+/**
+ * Create a String constant from a UTF-32 string of given length.
+ *
+ * In contrast to cvc5_mk_string_from_char32(), the string may contain the
+ * character U+0000 and does not have to be null-terminated.
+ *
+ * This function does not support escape sequences as UTF-32 already supports
+ * unicode characters.
+ * @param tm The term manager instance.
+ * @param s The UTF-32 string this constant represents. May be NULL if `size` is
+ *          0.
+ * @param size The number of characters of the string, not including the null
+ *             terminator (if any).
+ * @return The String constant.
+ */
+CVC5_EXPORT Cvc5Term cvc5_mk_string_from_char32_n(Cvc5TermManager* tm,
+                                                  const char32_t* s,
+                                                  size_t size);
 
 /**
  * Create an empty sequence of the given element sort.

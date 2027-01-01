@@ -27,6 +27,10 @@ cvc5 1.5.1 prerelease
   which determines if a datatype has nested recursion, e.g., a datatype `D`
   with a selector of sort `(Array Int D)`.
 
+- **C API**: Added `cvc5_term_get_u32string_value_n()` and
+  `cvc5_mk_string_from_char32_n()`, which pass the length of the string and
+  hence support string values that contain the character U+0000. (#13502)
+
 - **Parser**: With `--strict-parsing`, datatype definitions with nested
   recursion are now rejected at parsing time. Previously, they were only
   rejected once a constraint involving them was solved. (#11997)
