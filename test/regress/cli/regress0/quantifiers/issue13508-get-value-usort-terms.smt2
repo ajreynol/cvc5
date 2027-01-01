@@ -1,9 +1,9 @@
 ; EXPECT: sat
 ; EXPECT: ((a (as @U_0 U)) (b (as @U_1 U)) (c (as @U_2 U)))
 ; EXPECT: ((d (mk (as @U_2 U) 4)))
+; EXPECT: ((s (seq.++ (seq.unit (as @U_1 U)) (seq.unit (as @U_0 U)))))
 ; EXPECT: ((p false) (q true))
-; The value of d contains a value of an uninterpreted sort, which must be the
-; one that was assigned to c.
+; The values of d and s contain values of an uninterpreted sort.
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-sort U 0)
@@ -12,15 +12,18 @@
 (declare-const b U)
 (declare-const c U)
 (declare-const d D)
+(declare-const s (Seq U))
 (declare-const p Bool)
 (declare-const q Bool)
 (declare-fun g (U) Int)
 (assert (distinct a b c))
 (assert (= d (ite (forall ((x U)) (= x a)) nil (mk c 4))))
+(assert (= s (ite (forall ((x U)) (= x a)) (seq.unit a) (seq.++ (seq.unit b) (seq.unit a)))))
 (assert (and (= (g a) 3) (= (g b) 5) (= (g c) 7)))
 (assert (= p (forall ((x U)) (exists ((y Int)) (= (g x) (* 2 y))))))
 (assert (= q (forall ((x U) (y Int)) (=> (> y 10) (> y (g x))))))
 (check-sat)
 (get-value (a b c))
 (get-value (d))
+(get-value (s))
 (get-value (p q))

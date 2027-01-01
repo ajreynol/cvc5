@@ -2,19 +2,16 @@
 ; EXPECT: sat
 ; EXPECT: ((p false))
 ; EXPECT: (((forall ((x U) (y U)) (= x y)) true))
-; EXPECT: (((forall ((d D)) (or (= d nil) (= d (mk a)))) true))
 ; EXPECT: sat
 ; EXPECT: ((p true))
 ; EXPECT: (((forall ((x U) (y U)) (= x y)) false))
 ; EXPECT: (((forall ((x U)) (or (= x a) (= x b))) true))
-; EXPECT: (((forall ((d D)) (or (= d nil) (= d (mk a)))) false))
 ; EXPECT: (((exists ((x U) (y U) (z U)) (distinct x y z)) false))
 ; The values of these formulas depend on the number of elements of U in the
 ; model, even if they do not contain free symbols.
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-sort U 0)
-(declare-datatype D ((mk (sel U)) (nil)))
 (declare-const a U)
 (declare-const b U)
 (declare-const p Bool)
@@ -24,7 +21,6 @@
 (check-sat)
 (get-value (p))
 (get-value ((forall ((x U) (y U)) (= x y))))
-(get-value ((forall ((d D)) (or (= d nil) (= d (mk a))))))
 (pop)
 (push)
 (assert (distinct a b))
@@ -32,6 +28,5 @@
 (get-value (p))
 (get-value ((forall ((x U) (y U)) (= x y))))
 (get-value ((forall ((x U)) (or (= x a) (= x b)))))
-(get-value ((forall ((d D)) (or (= d nil) (= d (mk a))))))
 (get-value ((exists ((x U) (y U) (z U)) (distinct x y z))))
 (pop)

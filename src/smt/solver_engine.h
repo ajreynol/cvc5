@@ -934,22 +934,6 @@ class CVC5_EXPORT SolverEngine
   Node eliminateSubtypesForProof(const Node& n) const;
 
   /**
-   * Evaluate n in model m using a subsolver. This is used for terms that the
-   * model cannot evaluate to a value, e.g. quantified formulas.
-   *
-   * We represent each value of an uninterpreted sort in n by a fresh constant.
-   * If n has quantifiers, we furthermore constrain the domain of each
-   * uninterpreted sort that is relevant to n to be its domain in m, since the
-   * value of n may depend on it.
-   *
-   * @param m The model.
-   * @param n The term to evaluate, whose symbols have been replaced by their
-   * values in m.
-   * @return The value of n in m, or null if we failed to compute it.
-   */
-  Node evaluateWithSubsolver(const theory::TheoryModel* m, const Node& n);
-
-  /**
    * Check that a generated proof checks. This method is the same as getProof,
    * but does not return the proof. Like that method, it should be called
    * after an UNSAT response. It ensures that a well-formed proof of false

@@ -798,7 +798,7 @@ void getComponentTypes(TypeNode t, std::unordered_set<TypeNode>& types)
   } while (!toProcess.empty());
 }
 
-void getUninterpretedSorts(TNode n, std::unordered_set<TypeNode>& sorts)
+bool involvesUninterpretedSort(TNode n)
 {
   std::unordered_set<TypeNode> types;
   getTypes(n, types);
@@ -814,7 +814,7 @@ void getUninterpretedSorts(TNode n, std::unordered_set<TypeNode>& sorts)
     }
     if (cur.isUninterpretedSort())
     {
-      sorts.insert(cur);
+      return true;
     }
     visit.insert(visit.end(), cur.begin(), cur.end());
     if (cur.isDatatype())
@@ -831,6 +831,7 @@ void getUninterpretedSorts(TNode n, std::unordered_set<TypeNode>& sorts)
       visit.insert(visit.end(), stypes.begin(), stypes.end());
     }
   }
+  return false;
 }
 
 bool match(Node x, Node y, std::unordered_map<Node, Node>& subs)

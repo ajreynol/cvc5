@@ -20,10 +20,10 @@
 #include "expr/bound_var_manager.h"
 #include "expr/node.h"
 #include "expr/node_algorithm.h"
+#include "expr/node_converter.h"
 #include "expr/non_closed_node_converter.h"
 #include "expr/plugin.h"
 #include "expr/skolem_manager.h"
-#include "expr/subs.h"
 #include "expr/subtype_elim_node_converter.h"
 #include "expr/sygus_term_enumerator.h"
 #include "options/base_options.h"
@@ -1255,6 +1255,68 @@ Node SolverEngine::simplify(const Node& t, bool applySubs)
   return ret;
 }
 
+namespace {
+
+/**
+ * Eliminates quantification over uninterpreted sorts by expanding it to a
+ * conjunction over the elements of their domains in a model. For example, if
+ * the domain of U is { u1, u2 }, then (forall ((x U)) (P x)) is converted to
+ * (and (P u1) (P u2)).
+ */
+class ExpandUSortNodeConverter : protected EnvObj, public NodeConverter
+{
+ public:
+  ExpandUSortNodeConverter(Env& env, const TheoryModel* m)
+      : EnvObj(env), NodeConverter(env.getNodeManager()), d_model(m)
+  {
+  }
+  Node postConvert(Node n) override
+  {
+    if (n.getKind() != Kind::FORALL)
+    {
+      return n;
+    }
+    std::vector<Node> vars;
+    Node body = n[1];
+    for (const Node& v : n[0])
+    {
+      if (!v.getType().isUninterpretedSort())
+      {
+        vars.push_back(v);
+        continue;
+      }
+      std::vector<Node> conj;
+      for (const Node& e : d_model->getDomainElements(v.getType()))
+      {
+        Node c = rewrite(body.substitute(TNode(v), TNode(e)));
+        if (c.isConst() && !c.getConst<bool>())
+        {
+          return c;
+        }
+        conj.push_back(c);
+      }
+      body = rewrite(d_nm->mkAnd(conj));
+    }
+    if (vars.empty())
+    {
+      return body;
+    }
+    if (vars.size() == n[0].getNumChildren())
+    {
+      // nothing was expanded
+      return n;
+    }
+    return d_nm->mkNode(
+        Kind::FORALL, d_nm->mkNode(Kind::BOUND_VAR_LIST, vars), body);
+  }
+
+ private:
+  /** The model */
+  const TheoryModel* d_model;
+};
+
+}  // namespace
+
 Node SolverEngine::getValue(const Node& t, bool fromUser)
 {
   // see if another solver engine was responsible for the last status
@@ -1370,12 +1432,54 @@ Node SolverEngine::getValue(const Node& t, bool fromUser)
     {
       // ensure symbols have been substituted
       resultNode = m->simplify(resultNode);
-      // invoke satisfiability check
-      Node sval = evaluateWithSubsolver(m, resultNode);
-      if (!sval.isNull())
+      // Evaluate quantifiers over uninterpreted sorts, whose domains in the
+      // model are finite. This may suffice to compute a value.
+      ExpandUSortNodeConverter eunc(*d_env.get(), m);
+      resultNode = d_env->getRewriter()->rewrite(eunc.convert(resultNode));
+      if (m->isValue(resultNode))
       {
-        resultNode = sval;
-        subSuccess = m->isValue(resultNode);
+        subSuccess = true;
+      }
+      // Otherwise, we use a subsolver. Note that we must be a "closed" term,
+      // i.e. one that can be given in an assertion. Furthermore, we cannot
+      // involve uninterpreted sorts, since the subsolver does not know their
+      // domains in the model.
+      else if (!expr::involvesUninterpretedSort(resultNode)
+               && NonClosedNodeConverter::isClosed(*d_env.get(), resultNode))
+      {
+        // set up a resource limit
+        ResourceManager* rm = getResourceManager();
+        rm->beginCall();
+        TypeNode rtn = resultNode.getType();
+        SkolemManager* skm = d_env->getNodeManager()->getSkolemManager();
+        Node k = skm->mkInternalSkolemFunction(
+            InternalSkolemId::GET_VALUE_PURIFY, rtn, {resultNode});
+        // the query is (k = resultNode)
+        Node checkQuery = resultNode.eqNode(k);
+        Options subOptions;
+        subOptions.copyValues(d_env->getOptions());
+        smt::SetDefaults::disableChecking(subOptions);
+        // ensure no infinite loop
+        subOptions.write_smt().checkModelSubsolver = false;
+        subOptions.write_smt().modelVarElimUneval = false;
+        subOptions.write_smt().simplificationMode =
+            options::SimplificationMode::NONE;
+        // initialize the subsolver
+        SubsolverSetupInfo ssi(*d_env.get(), subOptions);
+        std::unique_ptr<SolverEngine> getValueChecker;
+        initializeSubsolver(d_env->getNodeManager(), getValueChecker, ssi);
+        // disable all checking options
+        SetDefaults::disableChecking(getValueChecker->getOptions());
+        getValueChecker->assertFormula(checkQuery);
+        Result r = getValueChecker->checkSat();
+        if (r == Result::SAT)
+        {
+          // value is the result of getting the value of k
+          resultNode = getValueChecker->getValue(k);
+          subSuccess = m->isValue(resultNode);
+        }
+        // end resource limit
+        rm->refresh();
       }
     }
     if (!subSuccess)
@@ -1405,158 +1509,6 @@ Node SolverEngine::getValue(const Node& t, bool fromUser)
     }
   }
   return resultNode;
-}
-
-Node SolverEngine::evaluateWithSubsolver(const TheoryModel* m, const Node& n)
-{
-  NodeManager* nm = d_env->getNodeManager();
-  SkolemManager* skm = nm->getSkolemManager();
-  // The query must be "closed", i.e. it can be given in an assertion. Values of
-  // uninterpreted sorts are not closed, but can be represented by fresh
-  // constants, which we constrain to be distinct below.
-  NonClosedNodeConverter ncnc(*d_env.get());
-  Node nc = ncnc.convert(n);
-  // If n has quantifiers, its value may also depend on the domains of the
-  // uninterpreted sorts in the model. This is the case even if n does not
-  // contain values of these sorts, e.g. (forall ((x U) (y U)) (= x y)).
-  bool hasQuant =
-      expr::hasSubtermKinds({Kind::FORALL, Kind::SET_COMPREHENSION}, n);
-  std::unordered_set<TypeNode> usorts;
-  if (hasQuant)
-  {
-    expr::getUninterpretedSorts(n, usorts);
-    for (const TypeNode& tn : usorts)
-    {
-      for (const Node& e : m->getDomainElements(tn))
-      {
-        ncnc.convert(e);
-      }
-    }
-  }
-  // the fresh constants for the values of each uninterpreted sort
-  std::map<TypeNode, std::vector<Node>> usortConsts;
-  for (const Node& k : ncnc.getSkolems())
-  {
-    if (SkolemManager::getUnpurifiedForm(k).getKind()
-        != Kind::UNINTERPRETED_SORT_VALUE)
-    {
-      // contains another kind of value that cannot be given in an assertion
-      return Node::null();
-    }
-    usortConsts[k.getType()].push_back(k);
-  }
-  // the query is (k = n), conjoined with the constraints for the values of
-  // uninterpreted sorts
-  Node k = skm->mkInternalSkolemFunction(
-      InternalSkolemId::GET_VALUE_PURIFY, n.getType(), {n});
-  std::vector<Node> query;
-  query.push_back(nc.eqNode(k));
-  for (const std::pair<const TypeNode, std::vector<Node>>& uc : usortConsts)
-  {
-    if (uc.second.size() > 1)
-    {
-      query.push_back(nm->mkNode(Kind::DISTINCT, uc.second));
-    }
-    if (hasQuant)
-    {
-      // the domain consists of these values only
-      Node x = NodeManager::mkBoundVar("x", uc.first);
-      std::vector<Node> disj;
-      for (const Node& c : uc.second)
-      {
-        disj.push_back(x.eqNode(c));
-      }
-      query.push_back(nm->mkNode(
-          Kind::FORALL, nm->mkNode(Kind::BOUND_VAR_LIST, x), nm->mkOr(disj)));
-    }
-  }
-  Options subOptions;
-  subOptions.copyValues(d_env->getOptions());
-  smt::SetDefaults::disableChecking(subOptions);
-  // ensure no infinite loop
-  subOptions.write_smt().checkModelSubsolver = false;
-  subOptions.write_smt().modelVarElimUneval = false;
-  subOptions.write_smt().simplificationMode = options::SimplificationMode::NONE;
-  if (!usorts.empty())
-  {
-    // Use techniques that can answer "sat" for quantified formulas over
-    // uninterpreted sorts, whose domains are finite due to the constraints
-    // above.
-    subOptions.write_quantifiers().finiteModelFind = true;
-    subOptions.write_quantifiers().mbqi = true;
-  }
-  // the user may ask for the value of a quantified formula in any logic
-  LogicInfo logic = d_env->getLogicInfo();
-  if (hasQuant && !logic.isQuantified())
-  {
-    logic = logic.getUnlockedCopy();
-    logic.enableQuantifiers();
-    logic.lock();
-  }
-  // set up a resource limit
-  ResourceManager* rm = getResourceManager();
-  rm->beginCall();
-  // initialize the subsolver
-  SubsolverSetupInfo ssi(subOptions,
-                         logic,
-                         d_env->getSepLocType(),
-                         d_env->getSepDataType(),
-                         d_env->getResourceManager());
-  std::unique_ptr<SolverEngine> getValueChecker;
-  initializeSubsolver(nm, getValueChecker, ssi);
-  // disable all checking options
-  SetDefaults::disableChecking(getValueChecker->getOptions());
-  Result r;
-  try
-  {
-    getValueChecker->assertFormula(nm->mkAnd(query));
-    r = getValueChecker->checkSat();
-  }
-  catch (const LogicException& e)
-  {
-    // The query is not supported, e.g. it contains an extended operator that
-    // was eliminated from the input. This should not make get-value fail.
-    Trace("smt") << "...subsolver failed: " << e.getMessage() << endl;
-  }
-  Node ret;
-  if (r == Result::SAT)
-  {
-    // value is the result of getting the value of k
-    ret = getValueChecker->getValue(k);
-    if (!usortConsts.empty())
-    {
-      // The values of uninterpreted sorts in the model of the subsolver do not
-      // correspond to those in our model. We convert them based on the values
-      // that the subsolver assigned to the fresh constants.
-      NonClosedNodeConverter ncncr(*d_env.get());
-      Subs toValue;
-      for (const std::pair<const TypeNode, std::vector<Node>>& uc : usortConsts)
-      {
-        for (const Node& c : uc.second)
-        {
-          toValue.add(ncncr.convert(getValueChecker->getValue(c)),
-                      SkolemManager::getUnpurifiedForm(c));
-        }
-      }
-      ret = ncncr.convert(ret);
-      for (const Node& c : ncncr.getSkolems())
-      {
-        if (!toValue.contains(c))
-        {
-          // contains a value that is not in our model
-          ret = Node::null();
-          break;
-        }
-      }
-      if (!ret.isNull())
-      {
-        ret = d_env->getRewriter()->rewrite(toValue.apply(ret));
-      }
-    }
-  }
-  // end resource limit
-  rm->refresh();
-  return ret;
 }
 
 std::vector<Node> SolverEngine::getModelDomainElements(TypeNode tn) const
