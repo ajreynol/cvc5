@@ -798,6 +798,41 @@ void getComponentTypes(TypeNode t, std::unordered_set<TypeNode>& types)
   } while (!toProcess.empty());
 }
 
+void getUninterpretedSorts(TNode n, std::unordered_set<TypeNode>& sorts)
+{
+  std::unordered_set<TypeNode> types;
+  getTypes(n, types);
+  std::vector<TypeNode> visit(types.begin(), types.end());
+  std::unordered_set<TypeNode> visited;
+  while (!visit.empty())
+  {
+    TypeNode cur = visit.back();
+    visit.pop_back();
+    if (!visited.insert(cur).second)
+    {
+      continue;
+    }
+    if (cur.isUninterpretedSort())
+    {
+      sorts.insert(cur);
+    }
+    visit.insert(visit.end(), cur.begin(), cur.end());
+    if (cur.isDatatype())
+    {
+      const DType& dt = cur.getDType();
+      if (dt.isParametric())
+      {
+        // The formal parameters are represented as uninterpreted sorts, but
+        // should be ignored. The actual parameters are children of cur.
+        std::vector<TypeNode> params = dt.getParameters();
+        visited.insert(params.begin(), params.end());
+      }
+      std::unordered_set<TypeNode> stypes = dt.getSubfieldTypes();
+      visit.insert(visit.end(), stypes.begin(), stypes.end());
+    }
+  }
+}
+
 bool match(Node x, Node y, std::unordered_map<Node, Node>& subs)
 {
   std::unordered_set<std::pair<TNode, TNode>, TNodePairHashFunction> visited;

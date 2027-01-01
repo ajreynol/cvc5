@@ -276,6 +276,16 @@ void getTypes(TNode n,
  */
 void getComponentTypes(TypeNode t, std::unordered_set<TypeNode>& types);
 
+/**
+ * Collect all uninterpreted sorts that are relevant to n. These are the
+ * uninterpreted sorts that are component types of the type of a subterm of n,
+ * where this includes the types of the subfields of datatypes. If a sort is
+ * not relevant to n, then the value of n does not depend on its domain.
+ * @param n The node under investigation
+ * @param sorts The set which uninterpreted sorts are added to.
+ */
+void getUninterpretedSorts(TNode n, std::unordered_set<TypeNode>& sorts);
+
 /** match
  *
  * Given two terms `n1` and `n2` containing free variables, match returns true
